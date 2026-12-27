@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tasks_JSON__c</fullName>
+    <description>Completed task snapshots and daily task outcomes. Include stable keys, names, priorities, obstacles and awarded XP.</description>
+    <label>Task History JSON</label>
+    <length>32768</length>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

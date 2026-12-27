@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tags_JSON__c</fullName>
+    <description>Selected tag keys and historical labels.</description>
+    <label>Reflection Tags JSON</label>
+    <length>4096</length>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

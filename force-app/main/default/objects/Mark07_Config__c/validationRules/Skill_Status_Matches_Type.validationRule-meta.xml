@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Skill_Status_Matches_Type</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(AND(ISPICKVAL(Type__c, "Skill"), ISBLANK(TEXT(Skill_Status__c))), AND(NOT(ISPICKVAL(Type__c, "Skill")), NOT(ISBLANK(TEXT(Skill_Status__c)))))</errorConditionFormula>
+    <errorDisplayField>Skill_Status__c</errorDisplayField>
+    <errorMessage>Choose Future, Active or Conquered for a skill. Leave Skill Status blank for other types.</errorMessage>
+</ValidationRule>

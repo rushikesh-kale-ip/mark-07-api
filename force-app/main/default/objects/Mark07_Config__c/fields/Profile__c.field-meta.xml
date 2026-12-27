@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Profile__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <description>Profile that owns this definition.</description>
+    <label>Profile</label>
+    <referenceTo>Mark07_Profile__c</referenceTo>
+    <relationshipLabel>MARK 07 Configurations</relationshipLabel>
+    <relationshipName>Mark07Configurations</relationshipName>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>

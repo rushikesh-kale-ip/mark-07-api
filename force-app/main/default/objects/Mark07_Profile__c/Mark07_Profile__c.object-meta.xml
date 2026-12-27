@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>MARK 07 user profile and cached character progression. One profile per Salesforce user.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <label>MARK 07 Profile</label>
+    <nameField>
+        <label>Profile Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>MARK 07 Profiles</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

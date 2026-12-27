@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Personal learning, reflection material and active affirmations.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <label>MARK 07 Knowledge Item</label>
+    <nameField>
+        <label>Knowledge Item Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>MARK 07 Knowledge Items</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

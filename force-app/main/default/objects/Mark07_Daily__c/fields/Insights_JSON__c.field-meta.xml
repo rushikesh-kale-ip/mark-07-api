@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Insights_JSON__c</fullName>
+    <description>Generated event keys and five-day summaries for notification deduplication, including dismissed events.</description>
+    <label>Insights JSON</label>
+    <length>8192</length>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

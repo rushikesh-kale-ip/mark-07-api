@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Score_Range</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(Life_Score__c &lt; 0, Life_Score__c &gt; 100, Execution_Score__c &lt; 0, Execution_Score__c &gt; 100, Health_Score__c &lt; 0, Health_Score__c &gt; 100, Career_Score__c &lt; 0, Career_Score__c &gt; 100, Happiness_Score__c &lt; 0, Happiness_Score__c &gt; 100, Mental_Score__c &lt; 0, Mental_Score__c &gt; 100, Creativity_Score__c &lt; 0, Creativity_Score__c &gt; 100, Consistency_Score__c &lt; 0, Consistency_Score__c &gt; 100)</errorConditionFormula>
+    <errorMessage>Each recorded score must be between 0 and 100.</errorMessage>
+</ValidationRule>

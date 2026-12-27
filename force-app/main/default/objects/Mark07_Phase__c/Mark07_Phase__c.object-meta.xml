@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>MARK 07 development phases. Historical daily records will retain their phase association.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <label>MARK 07 Phase</label>
+    <nameField>
+        <label>Phase Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>MARK 07 Phases</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
