@@ -29,6 +29,8 @@
                 <default>false</default>
                 <label>Learning</label>
             </value>
-        </valueSetDefinition>
+        <value><fullName>Sticky Note</fullName><default>false</default><label>Sticky Note</label></value>
+<value><fullName>Manifestation</fullName><default>false</default><label>Manifestation</label></value>
+</valueSetDefinition>
     </valueSet>
 </CustomField>

@@ -3,8 +3,8 @@ private class M07V2Test {
     @TestSetup static void seed(){
         Mark07_Profile__c p=new Mark07_Profile__c(Name='MARK 07',Display_Name__c='V2 Test',Active__c=true,External_Key__c='v2-test',User_Key__c=String.valueOf(UserInfo.getUserId()),User__c=UserInfo.getUserId(),Journey_Start_Date__c=Date.today().addDays(-40),Total_XP__c=0,Rank__c='Bronze I',Level__c=1,Opening_Balance__c=-200000,Savings_Goal__c=300000);
         insert p;
-        insert new Mark07_Config__c(Name='AI',Profile__c=p.Id,External_Key__c='v2-test-skill',Type__c='Skill',Category__c='CAREER',Skill_Status__c='Active',Active__c=true,Input_Type__c='Minutes');
-        insert new Mark07_Task__c(Name='Submit work',Profile__c=p.Id,External_Key__c='v2-test-task',Priority__c='P1',Status__c='Open',Obstacle__c='Review');
+        insert new Mark07_Action__c(Name='AI',Profile__c=p.Id,External_Key__c='v2-test-skill',Type__c='Skill',Category__c='CAREER',Skill_Status__c='Active',Active__c=true,Input_Type__c='Minutes');
+        insert new Mark07_Action__c(Name='Submit work',Profile__c=p.Id,External_Key__c='v2-test-task',Priority__c='P1',Status__c='Open',Obstacle__c='Review');
     }
     private static Map<String,Object> jsonMap(String valueText){return (Map<String,Object>)JSON.deserializeUntyped(valueText);}
     private static Map<String,Object> health(){
@@ -72,7 +72,7 @@ private class M07V2Test {
         System.assert(JSON.serialize(snapshot).contains('Submit work'));System.assert(JSON.serialize(snapshot).contains('Review'));
         callApi('tasks/v2-test-task/complete','POST',null,null,200);
         Test.stopTest();
-        System.assertEquals(0,[SELECT COUNT() FROM Mark07_Task__c]);
+        System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Task']);
         System.assertEquals(5,[SELECT Total_XP__c FROM Mark07_Profile__c LIMIT 1].Total_XP__c);
         System.assertEquals(1,[SELECT COUNT() FROM Mark07_History__c]);
     }
@@ -91,13 +91,13 @@ private class M07V2Test {
     @IsTest static void rejectForeignTaskAndClientScores(){
         Mark07_Profile__c other=new Mark07_Profile__c(Name='Other',External_Key__c='v2-other',Active__c=false,User_Key__c='other',User__c=UserInfo.getUserId());
         insert other;
-        insert new Mark07_Task__c(Name='Other private',Profile__c=other.Id,External_Key__c='v2-other-task',Priority__c='P2',Status__c='Open');
+        insert new Mark07_Action__c(Name='Other private',Profile__c=other.Id,External_Key__c='v2-other-task',Priority__c='P2',Status__c='Open');
         Test.startTest();
         callApi('tasks/v2-other-task/complete','POST',null,null,400);
         callApi('daily','PUT',request(Date.today(),'health',jsonMap('{"xp":100}'),0,'invalid'),null,400);
         Test.stopTest();
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_History__c]);
-        System.assertEquals(1,[SELECT COUNT() FROM Mark07_Task__c WHERE External_Key__c='v2-other-task']);
+        System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE External_Key__c='v2-other-task']);
         System.assertEquals(null,[SELECT V2_Start_Date__c FROM Mark07_Profile__c WHERE Active__c=true LIMIT 1].V2_Start_Date__c);
     }
     @IsTest static void overviewAndBackup(){

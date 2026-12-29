@@ -53,8 +53,6 @@ public with sharing class M07Api {
             }else if(module=='tasks' && action=='complete'){
                 require(method=='POST' && k!=null,'Unsupported method');
                 data=M07Daily.complete(p,k);
-            }else if(module=='notifications' && method=='DELETE'){
-                require(k!=null && action==null,'Key required');data=M07Daily.dismiss(p,k);
             }else if(module=='calendar' || module=='progress' || module=='rewards'){
                 require(method=='GET' && k==null,'Unsupported method');data=M07History.read(p,module);
             }else if(module=='backup'){

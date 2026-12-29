@@ -36,7 +36,7 @@ public with sharing class M07Daily {
     }
     public static M07Engine.Context context(Mark07_Profile__c p){
         Id pid=p.Id;
-        List<Mark07_Config__c> cfg=[SELECT External_Key__c,Type__c,Active__c,Skill_Status__c,Category__c,Settings_JSON__c FROM Mark07_Config__c WHERE Profile__c=:pid WITH USER_MODE LIMIT 501];
+        List<Mark07_Action__c> cfg=[SELECT External_Key__c,Type__c,Active__c,Skill_Status__c,Category__c,Settings_JSON__c FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c NOT IN ('Task','Long Term Task','Goal','Problem','Learning Implementation') WITH USER_MODE LIMIT 501];
         M07Api.require(cfg.size()<=500,'Configuration capacity exceeded');
         return M07Engine.load(p.External_Key__c,cfg);
     }
@@ -82,7 +82,7 @@ public with sharing class M07Daily {
         if(extra!=null){for(Integer n=done.size()-1;n>=0;n--)if(done[n].key==extra.key)done.remove(n);done.add(extra);}
         if(dt==today && restored==null){
             Set<String> known=new Set<String>();for(DoneTask taskItem:done)known.add(taskItem.key);
-            for(Mark07_Task__c taskRow:[SELECT External_Key__c,Name,Priority__c,Obstacle__c FROM Mark07_Task__c WHERE Profile__c=:pid AND (Due_Date__c=null OR Due_Date__c<=:dt) WITH USER_MODE LIMIT 101]){
+            for(Mark07_Action__c taskRow:[SELECT External_Key__c,Name,Priority__c,Obstacle__c FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c IN ('Task','Long Term Task') AND (Due_Date__c=null OR Due_Date__c<=:dt) WITH USER_MODE LIMIT 101]){
                 if(known.contains(taskRow.External_Key__c))continue;
                 DoneTask item=new DoneTask();item.key=taskRow.External_Key__c;item.name=taskRow.Name;item.priority=taskRow.Priority__c;item.obstacle=taskRow.Obstacle__c;item.completed=false;done.add(item);
             }
@@ -101,22 +101,22 @@ public with sharing class M07Daily {
         // New active skills can be entered on today's record even if added after the first save.
         if(dt==today && restoreContext==null)for(String sk:ctx.skills.keySet())if(!historical.skills.containsKey(sk))historical.skills.put(sk,ctx.skills.get(sk));
         Set<String> validTags=new Set<String>();
-        for(Mark07_Config__c tag:[SELECT External_Key__c FROM Mark07_Config__c WHERE Profile__c=:pid AND Type__c='Reflection Tag' WITH USER_MODE])validTags.add(tag.External_Key__c);
+        for(Mark07_Action__c tag:[SELECT External_Key__c FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Reflection Tag' WITH USER_MODE])validTags.add(tag.External_Key__c);
         M07Api.require(i.tags!=null,'Tags must be a list');
         for(String k:i.tags)M07Api.require(validTags.contains(k),'Unknown reflection tag');
         M07Engine.Day d=toDay(i,dt,historical,done);
         M07Engine.Ledger l=new M07Engine.Ledger();l.startDay=p.Journey_Start_Date__c;l.totalXP=M07Api.num(p.Total_XP__c);
-        Map<String,Mark07_Progression__c> totals=new Map<String,Mark07_Progression__c>();
-        for(Mark07_Progression__c t:[SELECT Id,External_Key__c,Scope__c,Subject_Key__c,Total_XP__c,Practice_Minutes__c,Mastery__c,Last_Practiced__c FROM Mark07_Progression__c WHERE Profile__c=:pid WITH USER_MODE LIMIT 501]){
-            String subject=t.Subject_Key__c;String composite=t.Scope__c+'|'+subject;
+        Map<String,M07Lifetime.Entry> totals=new Map<String,M07Lifetime.Entry>();
+        for(M07Lifetime.Entry t:M07Lifetime.progress(pid)){
+            String subject=t.vSubjectKey;String composite=t.vScope+'|'+subject;
             M07Api.require(!totals.containsKey(composite),'Duplicate progression');
             totals.put(composite,t);
-            if(t.Scope__c=='Skill'){l.skillTotals.put(subject,M07Api.num(t.Total_XP__c));l.minuteTotals.put(subject,M07Api.num(t.Practice_Minutes__c));}
-            else l.categoryTotals.put(subject,M07Api.num(t.Total_XP__c));
-            if(!String.isBlank(t.Mastery__c)){
+            if(t.vScope=='Skill'){l.skillTotals.put(subject,M07Api.num(t.vTotalXP));l.minuteTotals.put(subject,M07Api.num(t.vPracticeMinutes));}
+            else l.categoryTotals.put(subject,M07Api.num(t.vTotalXP));
+            if(!String.isBlank(t.vMastery)){
                 Set<String> evidence=new Set<String>();
-                for(M07Engine.Tier tier:historical.rules.mastery){evidence.add(tier.name);if(tier.name==t.Mastery__c)break;}
-                if(t.Mastery__c!='Beginner' && historical.rules.mastery.size()>0){Boolean matched=false;for(M07Engine.Tier tier:historical.rules.mastery)if(tier.name==t.Mastery__c)matched=true;if(matched)l.evidence.put(subject,evidence);}
+                for(M07Engine.Tier tier:historical.rules.mastery){evidence.add(tier.name);if(tier.name==t.vMastery)break;}
+                if(t.vMastery!='Beginner' && historical.rules.mastery.size()>0){Boolean matched=false;for(M07Engine.Tier tier:historical.rules.mastery)if(tier.name==t.vMastery)matched=true;if(matched)l.evidence.put(subject,evidence);}
             }
         }
         M07Api.require(totals.size()<=500,'Progression capacity exceeded');
@@ -129,7 +129,7 @@ public with sharing class M07Daily {
             if(!String.isBlank(dayRow.Scores_JSON__c))l.window.put(dayRow.Record_Date__c,(M07Engine.Result)JSON.deserialize(dayRow.Scores_JSON__c,M07Engine.Result.class));
             l.seen.addAll(dismissed(dayRow).seen);
         }
-        for(Mark07_Achievement__c a:[SELECT Rule_Key__c FROM Mark07_Achievement__c WHERE Profile__c=:pid WITH USER_MODE LIMIT 1001])l.earned.add(a.Rule_Key__c);
+        for(M07Lifetime.Entry a:M07Lifetime.awards(pid))l.earned.add(a.vRuleKey);
         M07Api.require(l.earned.size()<=1000,'Achievement capacity exceeded');
         M07Engine.Summary summary=M07Engine.preview(d,historical,l,today);
         summary.standing=M07Rank.calculate(summary.standing.xp,ctx.rules);
@@ -159,20 +159,20 @@ public with sharing class M07Daily {
         p.Total_XP__c=summary.standing.xp;p.Rank__c=summary.standing.rank;p.Level__c=summary.standing.level;
         p.Current_Streak__c=summary.consistency.currentStreak;p.Longest_Streak__c=summary.consistency.longestStreak;p.Last_Recorded_Date__c=summary.consistency.mostRecent;
         update new Mark07_Profile__c(Id=p.Id,Total_XP__c=p.Total_XP__c,Rank__c=p.Rank__c,Level__c=p.Level__c,Current_Streak__c=p.Current_Streak__c,Longest_Streak__c=p.Longest_Streak__c,Last_Recorded_Date__c=p.Last_Recorded_Date__c);
-        List<Mark07_Progression__c> changes=new List<Mark07_Progression__c>();
+        List<M07Lifetime.Entry> changes=new List<M07Lifetime.Entry>();
         for(String scope:new List<String>{'Category','Skill'}){
             Map<String,M07Mastery.Progress> mapRows=scope=='Category'?summary.categories:summary.skills;
             for(String subject:mapRows.keySet()){
                 M07Mastery.Progress value=mapRows.get(subject);
-                Mark07_Progression__c prog=totals.get(scope+'|'+subject);
-                if(prog==null)prog=new Mark07_Progression__c(Name=subject.left(80),Profile__c=pid,External_Key__c=M07Api.key(p,'progress-'+scope+'-'+subject),Scope__c=scope,Subject_Key__c=subject);
-                prog.Total_XP__c=value.xp;prog.Practice_Minutes__c=value.minutes;prog.Level__c=value.level;prog.Mastery__c=value.mastery;
-                if(scope=='Skill' && r.practice.get(subject)>0 && (prog.Last_Practiced__c==null || dt>prog.Last_Practiced__c))prog.Last_Practiced__c=dt;
+                M07Lifetime.Entry prog=totals.get(scope+'|'+subject);
+                if(prog==null)prog=M07Lifetime.fromFields(new Map<String,Object>{'Name'=>subject.left(80),'External_Key__c'=>M07Api.key(p,'progress-'+scope+'-'+subject),'Scope__c'=>scope,'Subject_Key__c'=>subject});
+                prog.vTotalXP=value.xp;prog.vPracticeMinutes=value.minutes;prog.vLevel=value.level;prog.vMastery=value.mastery;
+                if(scope=='Skill' && r.practice.get(subject)>0 && (prog.vLastPracticed==null || dt>prog.vLastPracticed))prog.vLastPracticed=dt;
                 changes.add(prog);
             }
         }
         Set<String> repair=new Set<String>();
-        for(Mark07_Progression__c prog:changes)if(prog.Scope__c=='Skill' && prog.Last_Practiced__c==dt && (r.practice.get(prog.Subject_Key__c)==null || r.practice.get(prog.Subject_Key__c)==0))repair.add(prog.Subject_Key__c);
+        for(M07Lifetime.Entry prog:changes)if(prog.vScope=='Skill' && prog.vLastPracticed==dt && (r.practice.get(prog.vSubjectKey)==null || r.practice.get(prog.vSubjectKey)==0))repair.add(prog.vSubjectKey);
         if(!repair.isEmpty()){
             Map<String,Date> latest=new Map<String,Date>();
             List<Mark07_Daily__c> history=[SELECT Record_Date__c,Scores_JSON__c FROM Mark07_Daily__c WHERE Profile__c=:pid AND Record_Date__c<:dt AND Daily_XP__c!=null WITH USER_MODE ORDER BY Record_Date__c DESC LIMIT 61];
@@ -183,42 +183,12 @@ public with sharing class M07Daily {
                 if(latest.size()==repair.size())break;
             }
             M07Api.require(history.size()<=60 || latest.size()==repair.size(),'Older practice history repair needs an administrator');
-            for(Mark07_Progression__c prog:changes)if(prog.Scope__c=='Skill' && repair.contains(prog.Subject_Key__c))prog.Last_Practiced__c=latest.get(prog.Subject_Key__c);
+            for(M07Lifetime.Entry prog:changes)if(prog.vScope=='Skill' && repair.contains(prog.vSubjectKey))prog.vLastPracticed=latest.get(prog.vSubjectKey);
         }
-        if(!changes.isEmpty())upsert changes;
-        List<Mark07_Achievement__c> awards=new List<Mark07_Achievement__c>();
-        for(String award:summary.awards)awards.add(new Mark07_Achievement__c(Name=award.left(80),Profile__c=pid,External_Key__c=M07Api.key(p,'award-'+award),Rule_Key__c=award,Unlocked_At__c=System.now(),Reward_XP__c=0));
-        if(!awards.isEmpty())insert awards;
-        syncNotices(p,summary,today);
+        M07Lifetime.mergeProgress(pid,changes);
+        List<M07Lifetime.Entry> awards=new List<M07Lifetime.Entry>();
+        for(String award:summary.awards)awards.add(M07Lifetime.fromFields(new Map<String,Object>{'Name'=>award.left(80),'External_Key__c'=>M07Api.key(p,'award-'+award),'Rule_Key__c'=>award,'Unlocked_At__c'=>System.now(),'Reward_XP__c'=>0}));
+        M07Lifetime.mergeAwards(pid,awards);
         return new Map<String,Object>{'date'=>dt,'daily'=>r,'progression'=>summary.standing,'consistency'=>summary.consistency,'awards'=>summary.awards,'completedTasks'=>done};
-    }
-    private static void syncNotices(Mark07_Profile__c p,M07Engine.Summary summary,Date dt){
-        Id pid=p.Id;Boolean existingDayMissing=existing(pid,dt)==null;Map<String,Mark07_Notification__c> prior=new Map<String,Mark07_Notification__c>();
-        for(Mark07_Notification__c n:[SELECT Id,External_Key__c,Type__c FROM Mark07_Notification__c WHERE Profile__c=:pid AND Window_End__c=:dt WITH USER_MODE LIMIT 101])prior.put(n.External_Key__c,n);
-        List<Mark07_Notification__c> writes=new List<Mark07_Notification__c>();
-        for(M07Insights.Notice n:summary.insights){
-            if(existingDayMissing)break;
-            String keyValue=M07Api.key(p,'notice-'+n.key);
-            Mark07_Notification__c saved=prior.remove(keyValue);
-            if(saved==null)saved=new Mark07_Notification__c(Profile__c=pid,External_Key__c=keyValue,Occurred_At__c=System.now(),Window_End__c=dt);
-            saved.Title__c=n.subject+' · '+n.kind;saved.Subject_Key__c=n.subject;saved.Type__c=n.kind;saved.Message__c=n.message;writes.add(saved);
-        }
-        for(String award:summary.awards)writes.add(new Mark07_Notification__c(Profile__c=pid,External_Key__c=M07Api.key(p,'award-notice-'+award),Title__c='Achievement unlocked',Type__c='Achievement',Subject_Key__c=award,Message__c=award,Occurred_At__c=System.now(),Window_End__c=dt));
-        List<Mark07_Notification__c> stale=new List<Mark07_Notification__c>();
-        for(Mark07_Notification__c n:prior.values())if(n.Type__c!='Achievement')stale.add(n);
-        if(!stale.isEmpty())delete stale;
-        if(!writes.isEmpty())upsert writes;
-    }
-    public static Object dismiss(Mark07_Profile__c p,String k){
-        SObject item=M07Catalog.find(p,'notifications',k);
-        Date dt=(Date)item.get('Window_End__c');
-        Mark07_Daily__c row=dt==null?null:existing(p.Id,dt);
-        if(row!=null && (String)item.get('Type__c')!='Achievement'){
-            Dismissed state=dismissed(row);
-            state.seen.add(String.valueOf(dt)+'-'+item.get('Subject_Key__c')+'-'+item.get('Type__c'));
-            row.Insights_JSON__c=JSON.serialize(state);update row;
-        }
-        delete item;
-        return new Map<String,Object>{'deleted'=>k};
     }
 }

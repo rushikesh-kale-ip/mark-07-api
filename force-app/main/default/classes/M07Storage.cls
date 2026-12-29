@@ -1,0 +1,68 @@
+public with sharing class M07Storage implements Schedulable {
+    private static final Integer BATCH_SIZE=5;
+    private static List<Mark07_History__c> candidates(Id pid){
+        Date cutoff=Date.today().addDays(-30);
+        return Database.query('SELECT '+M07Archive.FIELDS+' FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c<=:cutoff ORDER BY Record_Date__c LIMIT :BATCH_SIZE');
+    }
+    @AuraEnabled public static Map<String,Object> status(){
+        Id pid=M07Api.profile(false).Id;
+        Date cutoff=Date.today().addDays(-30),dailyCutoff=Date.today().addDays(-7);
+        Map<String,Object> info=new Map<String,Object>{
+            'daily'=>[SELECT COUNT() FROM Mark07_Daily__c WHERE Profile__c=:pid],
+            'history'=>[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid],
+            'eligible'=>[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c<=:cutoff],
+            'dailyEligible'=>[SELECT COUNT() FROM Mark07_Daily__c WHERE Profile__c=:pid AND Record_Date__c<=:dailyCutoff AND V2_Revision__c!=null]};
+        for(System.OrgLimit lim:System.OrgLimits.getAll()){
+            if(lim.getName()=='DataStorageMB'){info.put('used',lim.getValue());info.put('capacity',lim.getLimit());}
+        }
+        return info;
+    }
+    @AuraEnabled public static Integer archive(){
+        Id pid=M07Api.profile(false).Id;
+        List<Mark07_Archive__b> rows=new List<Mark07_Archive__b>();
+        for(Mark07_History__c h:candidates(pid))rows.add(M07Archive.encode(h));
+        M07Archive.store(rows);
+        return rows.size();
+    }
+    public void execute(SchedulableContext ctx){
+        System.enqueueJob(new M07ArchiveJob(null));
+    }
+    private static List<Mark07_History__c> verified(Id pid){
+        List<Mark07_History__c> live=candidates(pid);
+        if(live.isEmpty())return live;
+        Set<Id> ids=new Map<Id,Mark07_History__c>(live).keySet();
+        live=Database.query('SELECT '+M07Archive.FIELDS+' FROM Mark07_History__c WHERE Id IN :ids AND Profile__c=:pid FOR UPDATE');
+        Set<Date> dates=new Set<Date>();
+        for(Mark07_History__c h:live){
+            dates.add(h.Record_Date__c);
+            List<Mark07_History__c> copies=M07Archive.read(pid,h.Record_Date__c,h.Record_Date__c,1,'full');
+            if(copies.size()!=1||!M07Archive.matches(h,copies[0]))throw new AuraHandledException('Archive and verify this batch first.');
+        }
+        if([SELECT COUNT() FROM Mark07_Daily__c WHERE Profile__c=:pid AND Record_Date__c IN :dates]>0)
+            throw new AuraHandledException('Clean up matching Daily rows before deleting History.');
+        return live;
+    }
+    @AuraEnabled public static Integer verifyArchive(){return verified(M07Api.profile(false).Id).size();}
+    @AuraEnabled public static Integer cleanHistory(){
+        Id pid=M07Api.profile(true).Id;
+        List<Mark07_History__c> live=verified(pid);
+        delete live;
+        return live.size();
+    }
+    @AuraEnabled public static Integer cleanDaily(){
+        Id pid=M07Api.profile(true).Id;Date cutoff=Date.today().addDays(-7);
+        List<Mark07_Daily__c> rows=[SELECT Id FROM Mark07_Daily__c WHERE Profile__c=:pid AND V2_Revision__c!=null AND Record_Date__c<=:cutoff ORDER BY Record_Date__c LIMIT 25];
+        delete rows;
+        return rows.size();
+    }
+    @AuraEnabled public static Integer restoreDay(Date day){
+        Id pid=M07Api.profile(true).Id;
+        if(day==null||day>Date.today().addDays(-30))throw new AuraHandledException('Choose an archived date.');
+        if([SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c=:day]>0)
+            throw new AuraHandledException('Live history already exists for this date.');
+        List<Mark07_History__c> rows=M07Archive.read(pid,day,day,1,'full');
+        if(rows.isEmpty())throw new AuraHandledException('No archive for this date.');
+        insert rows;
+        return 1;
+    }
+}

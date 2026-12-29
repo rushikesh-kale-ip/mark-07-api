@@ -1,0 +1,3 @@
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+<fullName>Long_Term_Task</fullName><active>true</active><label>Long Term Task</label>
+</RecordType>

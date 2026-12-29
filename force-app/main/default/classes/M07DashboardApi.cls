@@ -46,8 +46,8 @@ global with sharing class M07DashboardApi {
         }
         data.put('phase',chosen==null ? null : new Map<String,Object>{'name'=>chosen.Name,
             'key'=>chosen.External_Key__c,'startDate'=>chosen.Start_Date__c,'endDate'=>chosen.End_Date__c});
-        List<Mark07_Config__c> cfg=[SELECT Name,External_Key__c,Active__c,Type__c,Skill_Status__c,Category__c,Settings_JSON__c
-            FROM Mark07_Config__c WHERE Profile__c=:pid AND Active__c=true AND
+        List<Mark07_Action__c> cfg=[SELECT Name,External_Key__c,Active__c,Type__c,Skill_Status__c,Category__c,Settings_JSON__c
+            FROM Mark07_Action__c WHERE Profile__c=:pid AND Active__c=true AND
             Type__c IN ('Skill','Reflection Tag','Score Rule','Rank Threshold','XP Rule')
             WITH USER_MODE ORDER BY Display_Order__c,Name,External_Key__c LIMIT 201];
         if(cfg.size()>200)throw new DashboardCapacityException('Too many configuration records');
@@ -60,10 +60,9 @@ global with sharing class M07DashboardApi {
         List<String> categories=new List<String>{'HEALTH','MENTAL','CAREER','CREATIVITY','PERSONALITY','SPIRITUALITY'};
         subjects.addAll(categories);
         subjects.addAll(ctx.skills.keySet());
-        Map<String,Mark07_Progression__c> totals=new Map<String,Mark07_Progression__c>();
-        for(Mark07_Progression__c prog:[SELECT Scope__c,Subject_Key__c,Total_XP__c,Level__c,Mastery__c,Practice_Minutes__c
-                FROM Mark07_Progression__c WHERE Profile__c=:pid AND Subject_Key__c IN :subjects WITH USER_MODE]){
-            String k=prog.Scope__c+'|'+prog.Subject_Key__c;
+        Map<String,M07Lifetime.Entry> totals=new Map<String,M07Lifetime.Entry>();
+        for(M07Lifetime.Entry prog:M07Lifetime.progress(pid)){
+            String k=prog.vScope+'|'+prog.vSubjectKey;
             if(totals.containsKey(k))throw new DataConflictException('Duplicate progression');
             totals.put(k,prog);
         }
@@ -73,7 +72,7 @@ global with sharing class M07DashboardApi {
             Map<String,Object> tile=progressRow(category,totals.get('Category|'+category));
             tile.put('score',scores.get(category));development.add(tile);
         }
-        for(Mark07_Config__c setting:cfg){
+        for(Mark07_Action__c setting:cfg){
             String key=setting.External_Key__c;
             if(setting.Type__c=='Reflection Tag')tags.add(new Map<String,String>{'key'=>key,'label'=>setting.Name});
             if(setting.Type__c=='Skill' && ctx.skills.containsKey(key)){
@@ -97,8 +96,8 @@ global with sharing class M07DashboardApi {
         }
         data.put('affirmations',lines);data.put('moreAffirmations',more);
         List<Object> tasks=new List<Object>();data.put('moreTasks',false);
-        for(Mark07_Task__c taskRow:[SELECT External_Key__c,Name,Priority__c,Status__c,Due_Date__c,Obstacle__c
-            FROM Mark07_Task__c WHERE Profile__c=:pid AND Status__c IN ('Open','In Progress','Blocked')
+        for(Mark07_Action__c taskRow:[SELECT External_Key__c,Name,Priority__c,Status__c,Due_Date__c,Obstacle__c
+            FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c IN ('Task','Long Term Task') AND Status__c IN ('Open','In Progress','Blocked')
             WITH USER_MODE ORDER BY Priority__c ASC,Due_Date__c ASC NULLS LAST,CreatedDate ASC,Id ASC LIMIT 26]){
             if(tasks.size()==25){data.put('moreTasks',true);break;}
             tasks.add(new Map<String,Object>{'key'=>taskRow.External_Key__c,'name'=>taskRow.Name,
@@ -106,20 +105,17 @@ global with sharing class M07DashboardApi {
         }
         data.put('tasks',tasks);
         List<Object> permanentTasks=new List<Object>();
-        for(Mark07_Config__c taskConfig:[SELECT Name,External_Key__c FROM Mark07_Config__c WHERE Profile__c=:pid AND Active__c=true AND Type__c='Daily Task' WITH USER_MODE ORDER BY Display_Order__c LIMIT 100])
+        for(Mark07_Action__c taskConfig:[SELECT Name,External_Key__c FROM Mark07_Action__c WHERE Profile__c=:pid AND Active__c=true AND Type__c='Daily Task' WITH USER_MODE ORDER BY Display_Order__c LIMIT 100])
             permanentTasks.add(new Map<String,Object>{'key'=>taskConfig.External_Key__c,'name'=>taskConfig.Name,'type'=>'Permanent'});
         data.put('permanentTasks',permanentTasks);
-        List<Mark07_Achievement__c> awards=[SELECT Name,Rule_Key__c,Unlocked_At__c FROM Mark07_Achievement__c WHERE Profile__c=:pid WITH USER_MODE ORDER BY Unlocked_At__c DESC LIMIT 1];
-        data.put('recentAchievement',awards.isEmpty()?null:new Map<String,Object>{'name'=>awards[0].Name,'key'=>awards[0].Rule_Key__c,'unlockedAt'=>awards[0].Unlocked_At__c});
-        List<Mark07_Notification__c> notices=[SELECT External_Key__c,Title__c,Message__c,Type__c FROM Mark07_Notification__c WHERE Profile__c=:pid WITH USER_MODE ORDER BY Occurred_At__c DESC LIMIT 1];
-        data.put('recentNotification',notices.isEmpty()?null:new Map<String,Object>{'key'=>notices[0].External_Key__c,'title'=>notices[0].Title__c,'message'=>notices[0].Message__c,'type'=>notices[0].Type__c});
-        data.put('unreadCount',[SELECT COUNT() FROM Mark07_Notification__c WHERE Profile__c=:pid WITH USER_MODE]);
+        List<M07Lifetime.Entry> awards=M07Lifetime.awards(pid);
+        data.put('recentAchievement',awards.isEmpty()?null:new Map<String,Object>{'name'=>awards[0].vName,'key'=>awards[0].vRuleKey,'unlockedAt'=>awards[0].vUnlockedAt});
         return data;
     }
-    private static Map<String,Object> progressRow(String key,Mark07_Progression__c row){
-        return new Map<String,Object>{'key'=>key,'xp'=>row==null?0:row.Total_XP__c,
-            'level'=>row==null?1:row.Level__c,'mastery'=>row==null?null:row.Mastery__c,
-            'practiceMinutes'=>row==null?0:row.Practice_Minutes__c};
+    private static Map<String,Object> progressRow(String key,M07Lifetime.Entry row){
+        return new Map<String,Object>{'key'=>key,'xp'=>row==null?0:row.vTotalXP,
+            'level'=>row==null?1:row.vLevel,'mastery'=>row==null?null:row.vMastery,
+            'practiceMinutes'=>row==null?0:row.vPracticeMinutes};
     }
     private static Map<String,Decimal> addDaily(Map<String,Object> data,Id pid,Date localDay,M07Engine.Rules rules){
         Date first=localDay.addDays(-4);

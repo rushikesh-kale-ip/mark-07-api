@@ -1,0 +1,8 @@
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+<deploymentStatus>Deployed</deploymentStatus>
+<indexes><fullName>ByProfileDay</fullName>
+<fields><name>Person__c</name><sortDirection>ASC</sortDirection></fields>
+<fields><name>Day_Key__c</name><sortDirection>ASC</sortDirection></fields>
+<label>By profile and date</label></indexes>
+<label>MARK 07 Archive</label><pluralLabel>MARK 07 Archives</pluralLabel>
+</CustomObject>

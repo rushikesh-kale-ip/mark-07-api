@@ -1,6 +1,6 @@
 public with sharing class M07V2Store {
     public class ConflictException  extends Exception {}
-    private static final String COLUMNS='Id,External_Key__c,Record_Date__c,Calculation_Version__c,Time_Zone__c,Revision__c,Last_Request_Id__c,Last_Request_Hash__c,Inputs_JSON__c,Scores_JSON__c,XP_JSON__c,Tasks_JSON__c,Achievements_JSON__c,Financial_JSON__c,Daily_XP__c,Saved_Amount__c,Daily_Strain__c,Finalized__c,Work_Logged__c,Work_Excluded__c';
+    private static final String COLUMNS=M07Archive.FIELDS;
     private static Map<String,Object> mapJson(String valueText){return String.isBlank(valueText)?new Map<String,Object>():M07V2Inputs.objectMap(JSON.deserializeUntyped(valueText));}
     private static List<Object> listJson(String valueText){return String.isBlank(valueText)?new List<Object>():(List<Object>)JSON.deserializeUntyped(valueText);}
     private static String pack(Object value,Integer limitValue){
@@ -33,6 +33,7 @@ public with sharing class M07V2Store {
         List<Mark07_History__c> rows=Database.queryWithBinds('SELECT '+COLUMNS+' FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c=:dt LIMIT 2',
             new Map<String,Object>{'pid'=>profileRow.Id,'dt'=>dt},AccessLevel.USER_MODE);
         M07Api.require(rows.size()<2,'Duplicate history date');
+        if(rows.isEmpty() && dt<=Date.today().addDays(-30))rows=M07Archive.read(profileRow.Id,dt,dt,1,'full');
         return rows.isEmpty()?null:rows[0];
     }
     private static void start(Mark07_Profile__c p,Date dt){
@@ -51,7 +52,7 @@ public with sharing class M07V2Store {
         String oldKey=M07Api.str(M07V2Inputs.section(priorInputs,'wellness').get('skill'));
         if(k==oldKey&&prior!=null&&prior.series.get('skillLabel')!=null)return (String)prior.series.get('skillLabel');
         Id pid=p.Id;
-        List<Mark07_Config__c> skills=[SELECT Name FROM Mark07_Config__c WHERE Profile__c=:pid AND Type__c='Skill' AND External_Key__c=:k AND Skill_Status__c='Active' AND Active__c=true WITH USER_MODE LIMIT 2];
+        List<Mark07_Action__c> skills=[SELECT Name FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Skill' AND External_Key__c=:k AND Skill_Status__c='Active' AND Active__c=true WITH USER_MODE LIMIT 2];
         M07Api.require(skills.size()==1,'Choose an active skill by its external key');
         return skills[0].Name;
     }
@@ -73,9 +74,8 @@ public with sharing class M07V2Store {
         if(rev!=revision(old))throw new ConflictException('Stale revision; reload this date');
         start(p,dt);
         Map<String,Object> inputs=old==null?new Map<String,Object>():mapJson(old.Inputs_JSON__c);
-        Map<String,Object> beforeInputs=mapJson(JSON.serialize(inputs));
         inputs.put(sec,values);
-        return persist(p,dt,old,beforeInputs,inputs,old==null?new List<Object>():listJson(old.Tasks_JSON__c),req,hashValue);
+        return persist(p,dt,old,inputs,old==null?new List<Object>():listJson(old.Tasks_JSON__c),req,hashValue);
     }
     public static Object completeTask(Mark07_Profile__c p,String k){
         Date dt=Date.today();
@@ -85,14 +85,96 @@ public with sharing class M07V2Store {
         start(p,dt);
         SObject taskRow=M07Catalog.find(p,'tasks',k);
         done.add(new Map<String,Object>{'key'=>k,'name'=>taskRow.get('Name'),'priority'=>taskRow.get('Priority__c'),
-            'obstacle'=>taskRow.get('Obstacle__c'),'completed'=>true,'completedAt'=>System.now()});
+            'obstacle'=>taskRow.get('Obstacle__c'),'task'=>M07Catalog.view(taskRow,'tasks'),'completed'=>true,'completedAt'=>System.now()});
         Map<String,Object> inputs=old==null?new Map<String,Object>():mapJson(old.Inputs_JSON__c);
-        Object response=persist(p,dt,old,inputs,inputs,done,null,null);
+        Object response=persist(p,dt,old,inputs,done,null,null);
         Database.delete(taskRow,AccessLevel.USER_MODE);
         return response;
     }
-    private static Object persist(Mark07_Profile__c p,Date dt,Mark07_History__c old,Map<String,Object> priorInputs,Map<String,Object> inputs,List<Object> tasks,String req,String hashValue){
+    private static Object persist(Mark07_Profile__c p,Date dt,Mark07_History__c old,Map<String,Object> inputs,List<Object> tasks,String req,String hashValue){
         M07Api.require(Schema.SObjectType.Mark07_History__c.isAccessible()&&Schema.SObjectType.Mark07_Daily__c.isAccessible(),'Daily history access required');
+        Id pid=p.Id;
+        List<Mark07_Daily__c> workRows=[SELECT Id,V2_Revision__c FROM Mark07_Daily__c WHERE Profile__c=:pid AND Record_Date__c=:dt WITH USER_MODE LIMIT 2];
+        M07Api.require(workRows.size()<2,'Duplicate working date');
+        M07Api.require(workRows.isEmpty()||workRows[0].V2_Revision__c!=null,'Legacy Daily record is protected');
+        Mark07_Daily__c working=workRows.isEmpty()?new Mark07_Daily__c(Profile__c=pid,Record_Date__c=dt,External_Key__c=M07Api.key(p,'day-'+String.valueOf(dt))):new Mark07_Daily__c(Id=workRows[0].Id);
+        working.V2_Inputs_JSON__c=pack(inputs,32768);
+        working.V2_Revision__c=revision(old)+1;
+        pendingProfile=p;pendingOld=old;pendingTasks=tasks;pendingRequest=req;pendingHash=hashValue;
+        try{upsert working;}finally{
+            pendingProfile=null;pendingOld=null;pendingTasks=null;pendingRequest=null;pendingHash=null;
+        }
+        return readDay(p,dt);
+    }
+    private static Mark07_Profile__c pendingProfile;
+    private static Mark07_History__c pendingOld;
+    private static List<Object> pendingTasks;
+    private static String pendingRequest,pendingHash;
+    public static void dailyChange(List<Mark07_Daily__c> rows,Map<Id,Mark07_Daily__c> previous,Boolean beforeSave){
+        for(Mark07_Daily__c working:rows){
+            Mark07_Daily__c priorDay=previous==null?null:previous.get(working.Id);
+            if(priorDay!=null && priorDay.V2_Revision__c!=null)
+                M07Api.require(working.Profile__c==priorDay.Profile__c && working.Record_Date__c==priorDay.Record_Date__c && working.V2_Revision__c!=null,'Daily identity is immutable');
+            if(working.V2_Revision__c==null && working.V2_Inputs_JSON__c==null)continue;
+            M07Api.require(rows.size()==1,'Submit one V2 day per transaction');
+            Mark07_Profile__c p=pendingProfile==null?M07Api.profile(true):pendingProfile;
+            Date dt=working.Record_Date__c;
+            M07Api.require(p.Id==working.Profile__c && dt!=null && dt>=Date.today().addDays(-4) && dt<=Date.today(),'Invalid profile or edit window');
+            Mark07_History__c old=pendingProfile==null?findDay(p,dt):pendingOld;
+            Map<String,Object> inputs=mapJson(working.V2_Inputs_JSON__c);
+            if(beforeSave){
+                M07Api.require(priorDay==null||priorDay.V2_Revision__c!=null,'Legacy Daily is protected');
+                M07Api.require(working.External_Key__c==M07Api.key(p,'day-'+String.valueOf(dt)),'Invalid day key');
+                if(pendingProfile==null){
+                    start(p,dt);
+                    M07Api.require(priorDay==null||priorDay.V2_Revision__c==revision(old),'Reload this day');
+                    for(String sectionKey:new List<String>(inputs.keySet()))inputs.put(sectionKey,M07V2Inputs.clean(sectionKey,M07V2Inputs.objectMap(inputs.get(sectionKey))));
+                    working.V2_Inputs_JSON__c=pack(inputs,32768);
+                }
+                working.V2_Revision__c=revision(old)+1;
+            }else{
+                List<Object> done=pendingTasks!=null?pendingTasks:old==null?new List<Object>():listJson(old.Tasks_JSON__c);
+                snapshot(p,dt,old,old==null?new Map<String,Object>():mapJson(old.Inputs_JSON__c),inputs,done,pendingRequest,pendingHash,working.V2_Inputs_JSON__c);
+            }
+        }
+    }
+    public static void protectDaily(List<Mark07_Daily__c> rows){
+        Set<Id> ids=new Set<Id>();Set<Date> dates=new Set<Date>();
+        for(Mark07_Daily__c d:rows){ids.add(d.Profile__c);dates.add(d.Record_Date__c);}
+        Map<String,Mark07_History__c> snapshots=new Map<String,Mark07_History__c>();
+        for(Mark07_History__c h:[SELECT Profile__c,Record_Date__c,Revision__c,Inputs_JSON__c FROM Mark07_History__c WHERE Profile__c IN :ids AND Record_Date__c IN :dates])
+            snapshots.put(String.valueOf(h.Profile__c)+String.valueOf(h.Record_Date__c),h);
+        for(Mark07_Daily__c d:rows){
+            Mark07_History__c h=snapshots.get(String.valueOf(d.Profile__c)+String.valueOf(d.Record_Date__c));
+            if(d.V2_Revision__c==null || h==null || d.V2_Revision__c!=h.Revision__c || d.V2_Inputs_JSON__c==null || !matchingInputs(d.V2_Inputs_JSON__c,h.Inputs_JSON__c))
+                d.addError('A matching history snapshot is required before cleanup.');
+        }
+    }
+    private static Boolean matchingInputs(String leftJson,String rightJson){
+        if(String.isBlank(leftJson)||String.isBlank(rightJson))return false;
+        try{return sameValue(JSON.deserializeUntyped(leftJson),JSON.deserializeUntyped(rightJson));}
+        catch(Exception ex){return false;}
+    }
+    private static Boolean sameValue(Object a,Object b){
+        if(a==null||b==null)return a==null&&b==null;
+        if(a instanceof Map<String,Object> && b instanceof Map<String,Object>){
+            Map<String,Object> x=(Map<String,Object>)a,y=(Map<String,Object>)b;
+            if(x.size()!=y.size())return false;
+            for(String k:x.keySet())if(!y.containsKey(k)||!sameValue(x.get(k),y.get(k)))return false;
+            return true;
+        }
+        if(a instanceof List<Object> && b instanceof List<Object>){
+            List<Object> x=(List<Object>)a,y=(List<Object>)b;
+            if(x.size()!=y.size())return false;
+            for(Integer i=0;i<x.size();i++)if(!sameValue(x[i],y[i]))return false;
+            return true;
+        }
+        if(a instanceof String && b instanceof String)return ((String)a).equals((String)b);
+        if((a instanceof Decimal||a instanceof Integer||a instanceof Long||a instanceof Double) && (b instanceof Decimal||b instanceof Integer||b instanceof Long||b instanceof Double))
+            return Decimal.valueOf(String.valueOf(a))==Decimal.valueOf(String.valueOf(b));
+        return JSON.serialize(a).equals(JSON.serialize(b));
+    }
+    private static void snapshot(Mark07_Profile__c p,Date dt,Mark07_History__c old,Map<String,Object> priorInputs,Map<String,Object> inputs,List<Object> tasks,String req,String hashValue,String storedInputs){
         M07V2Engine.Result prior=old==null?null:resultOf(old);
         M07V2Engine.Result current=M07V2Engine.calculate(inputs,tasks.size());
         String label=skillLabel(p,inputs,priorInputs,prior);
@@ -105,7 +187,7 @@ public with sharing class M07V2Store {
         if(row.Time_Zone__c==null)row.Time_Zone__c=UserInfo.getTimeZone().getID();
         row.Revision__c=nextRev;
         row.Last_Request_Id__c=req;row.Last_Request_Hash__c=hashValue;
-        row.Inputs_JSON__c=pack(inputs,32768);
+        row.Inputs_JSON__c=storedInputs;
         row.Scores_JSON__c=pack(current,32768);
         row.Tasks_JSON__c=pack(tasks,131072);
         if(row.Achievements_JSON__c==null)row.Achievements_JSON__c='[]';
@@ -114,12 +196,8 @@ public with sharing class M07V2Store {
         row.XP_JSON__c=pack(new Map<String,Object>{'daily'=>current.xp,'categoryXP'=>current.categoryXP,'skillXP'=>current.skillXP},32768);
         // Controlled server-only writes in API 64 (system DML). Reads and task deletion use user mode.
         // All record IDs originate from the authenticated, locked profile.
+        if(old==null && dt==Date.today())row.Activity_JSON__c=M07Activity.current(p.Id);
         upsert row;
-        List<Mark07_Daily__c> workRows=[SELECT Id,V2_Revision__c FROM Mark07_Daily__c WHERE Profile__c=:pid AND Record_Date__c=:dt WITH USER_MODE LIMIT 2];
-        M07Api.require(workRows.size()<2,'Duplicate working date');
-        M07Api.require(workRows.isEmpty()||workRows[0].V2_Revision__c!=null,'Legacy Daily record is protected');
-        Mark07_Daily__c working=workRows.isEmpty()?new Mark07_Daily__c(Profile__c=pid,Record_Date__c=dt,External_Key__c=M07Api.key(p,'day-'+String.valueOf(dt))):new Mark07_Daily__c(Id=workRows[0].Id);
-        working.V2_Inputs_JSON__c=row.Inputs_JSON__c;working.V2_Revision__c=nextRev;upsert working;
         M07Engine.Rules rules=M07Daily.context(p).rules;
         Integer xp=M07Xp.reconcile(M07Api.num(p.Total_XP__c),oldXP,current.xp);
         reconcileProgress(p,dt,prior,current,rules);
@@ -127,66 +205,65 @@ public with sharing class M07V2Store {
         Set<Date> logged=timeline.checkins;
         M07Consistency.Stats streak=M07Consistency.calculate(logged,p.Journey_Start_Date__c,Date.today());
         M07Rank.Standing standing=M07Rank.calculate(xp,rules);
-        update new Mark07_Profile__c(Id=pid,Total_XP__c=xp,Rank__c=standing.rank,Level__c=standing.level,
+        update new Mark07_Profile__c(Id=pid,Cumulative_Savings__c=timeline.totalSaved,Total_XP__c=xp,Rank__c=standing.rank,Level__c=standing.level,
             Current_Streak__c=streak.currentStreak,Longest_Streak__c=streak.longestStreak,Last_Recorded_Date__c=streak.mostRecent);
         p.Total_XP__c=xp;p.Rank__c=standing.rank;p.Level__c=standing.level;
         Set<String> earned=new Set<String>();
-        for(Mark07_Achievement__c item:[SELECT Rule_Key__c FROM Mark07_Achievement__c WHERE Profile__c=:pid WITH USER_MODE])earned.add(item.Rule_Key__c);
+        for(M07Lifetime.Entry item:M07Lifetime.awards(pid))earned.add(item.vRuleKey);
         Set<String> awards=M07Achievements.unlock(logged,p.Journey_Start_Date__c,dt,rules,earned);
         List<Object> events=listJson(row.Achievements_JSON__c);
-        List<Mark07_Achievement__c> newAwards=new List<Mark07_Achievement__c>();
+        List<M07Lifetime.Entry> newAwards=new List<M07Lifetime.Entry>();
         for(String award:awards){
             Map<String,Object> event=new Map<String,Object>{'key'=>award,'label'=>award,'earnedDate'=>dt,'unlockedAt'=>System.now()};
             events.add(event);
-            newAwards.add(new Mark07_Achievement__c(Name=award.left(80),Profile__c=pid,Rule_Key__c=award,
-                External_Key__c=M07Api.key(p,'award-'+award),Unlocked_At__c=System.now(),Reward_XP__c=0,Evidence_JSON__c=pack(event,32768)));
+            newAwards.add(M07Lifetime.fromFields(new Map<String,Object>{'Name'=>award.left(80),'Rule_Key__c'=>award,
+                'External_Key__c'=>M07Api.key(p,'award-'+award),'Unlocked_At__c'=>System.now(),'Reward_XP__c'=>0,'Evidence_JSON__c'=>pack(event,32768)}));
         }
-        if(!newAwards.isEmpty())insert newAwards;
+        M07Lifetime.mergeAwards(pid,newAwards);
         row.Achievements_JSON__c=pack(events,32768);update row;
         // Date corrections affect later rolling metrics, cumulative savings and standing.
         // Refresh the month and all subsequent entries. The active working store is designed for a small archive window.
         refresh(p,timeline,Date.newInstance(dt.year(),dt.month(),1),rules);
-        return readDay(p,dt);
     }
     private static void reconcileProgress(Mark07_Profile__c p,Date dt,M07V2Engine.Result prior,M07V2Engine.Result current,M07Engine.Rules rules){
         Id pid=p.Id;
-        List<Mark07_Progression__c> found=[SELECT Id,Scope__c,Subject_Key__c,Total_XP__c,Practice_Minutes__c,Mastery__c,Last_Practiced__c FROM Mark07_Progression__c WHERE Profile__c=:pid WITH USER_MODE LIMIT 501];
+        List<M07Lifetime.Entry> found=M07Lifetime.progress(pid);
         M07Api.require(found.size()<=500,'Progression capacity exceeded');
-        Map<String,Mark07_Progression__c> bySubject=new Map<String,Mark07_Progression__c>();
-        for(Mark07_Progression__c item:found)bySubject.put(item.Scope__c+'|'+item.Subject_Key__c,item);
-        List<Mark07_Progression__c> writes=new List<Mark07_Progression__c>();
+        Map<String,M07Lifetime.Entry> bySubject=new Map<String,M07Lifetime.Entry>();
+        for(M07Lifetime.Entry item:found)bySubject.put(item.vScope+'|'+item.vSubjectKey,item);
+        List<M07Lifetime.Entry> writes=new List<M07Lifetime.Entry>();
         for(String scope:new List<String>{'Category','Skill'}){
             Map<String,Integer> oldMap=prior==null?new Map<String,Integer>():scope=='Category'?prior.categoryXP:prior.skillXP;
             Map<String,Integer> newMap=scope=='Category'?current.categoryXP:current.skillXP;
             Set<String> subjects=new Set<String>();subjects.addAll(oldMap.keySet());subjects.addAll(newMap.keySet());
             for(String subject:subjects){
-                Mark07_Progression__c item=bySubject.get(scope+'|'+subject);
+                M07Lifetime.Entry item=bySubject.get(scope+'|'+subject);
                 if(item==null){
                     if(!newMap.containsKey(subject)||newMap.get(subject)==0)continue;
-                    item=new Mark07_Progression__c(Name=subject.left(80),Profile__c=pid,Scope__c=scope,Subject_Key__c=subject,
-                        External_Key__c=M07Api.key(p,'progress-'+scope+'-'+subject));
+                    item=M07Lifetime.fromFields(new Map<String,Object>{'Name'=>subject.left(80),'Scope__c'=>scope,'Subject_Key__c'=>subject,
+                        'External_Key__c'=>M07Api.key(p,'progress-'+scope+'-'+subject)});
                 }
-                Integer total=M07Mastery.replaceContribution(M07Api.num(item.Total_XP__c),oldMap,newMap,subject);
+                Integer total=M07Mastery.replaceContribution(M07Api.num(item.vTotalXP),oldMap,newMap,subject);
                 Set<String> evidence=new Set<String>();
                 // Preserve previously earned evidence, never fabricate minutes or advanced evidence from ratings.
-                if(item.Mastery__c!=null)for(M07Engine.Tier tier:rules.mastery){if(tier.name==item.Mastery__c){evidence.add(tier.name);break;}}
-                M07Mastery.Progress standing=M07Mastery.calculate(total,M07Api.num(item.Practice_Minutes__c),evidence,rules);
-                item.Total_XP__c=standing.xp;item.Level__c=standing.level;item.Mastery__c=standing.mastery;
-                if(scope=='Skill'&&newMap.containsKey(subject)&&newMap.get(subject)>0&&(item.Last_Practiced__c==null||item.Last_Practiced__c<dt))item.Last_Practiced__c=dt;
+                if(item.vMastery!=null)for(M07Engine.Tier tier:rules.mastery){if(tier.name==item.vMastery){evidence.add(tier.name);break;}}
+                M07Mastery.Progress standing=M07Mastery.calculate(total,M07Api.num(item.vPracticeMinutes),evidence,rules);
+                item.vTotalXP=standing.xp;item.vLevel=standing.level;item.vMastery=standing.mastery;
+                if(scope=='Skill'&&newMap.containsKey(subject)&&newMap.get(subject)>0&&(item.vLastPracticed==null||item.vLastPracticed<dt))item.vLastPracticed=dt;
                 // On a removed last practice event, preserve only verified earlier legacy evidence. Later archive repair is separate.
-                if(scope=='Skill'&&item.Last_Practiced__c==dt&&(!newMap.containsKey(subject)||newMap.get(subject)==0)){
-                    item.Last_Practiced__c=null;
+                if(scope=='Skill'&&item.vLastPracticed==dt&&(!newMap.containsKey(subject)||newMap.get(subject)==0)){
+                    item.vLastPracticed=null;
                     for(Mark07_History__c earlier:[SELECT Record_Date__c,XP_JSON__c FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c<:dt WITH USER_MODE ORDER BY Record_Date__c DESC LIMIT 180]){
                         Map<String,Object> evidenceXP=mapJson(earlier.XP_JSON__c);
                         if(evidenceXP.get('skillXP')!=null&&M07V2Inputs.objectMap(evidenceXP.get('skillXP')).containsKey(subject)){
-                            item.Last_Practiced__c=earlier.Record_Date__c;break;
+                            item.vLastPracticed=earlier.Record_Date__c;break;
                         }
                     }
                 }
                 writes.add(item);
             }
         }
-        if(!writes.isEmpty())upsert writes;
+        M07Lifetime.mergeProgress(pid,writes);
     }
     public class Timeline {
         public Map<Date,Mark07_History__c> byDate=new Map<Date,Mark07_History__c>();
@@ -200,6 +277,7 @@ public with sharing class M07V2Store {
             startDate=p.V2_Start_Date__c;Id pid=p.Id;Date legacyEnd=startDate==null?Date.today().addDays(1):startDate;
             List<Mark07_History__c> rows=[SELECT Record_Date__c,Daily_XP__c,Saved_Amount__c,Daily_Strain__c,Finalized__c,Work_Logged__c,Work_Excluded__c
                 FROM Mark07_History__c WHERE Profile__c=:pid WITH USER_MODE ORDER BY Record_Date__c LIMIT 10001];
+            rows=M07Archive.mergeDays(rows,pid,startDate,Date.today().addDays(-30),10001,'index');
             M07Api.require(rows.size()<=10000,'History index capacity exceeded');
             for(Mark07_History__c row:rows){
                 Date d=row.Record_Date__c,monthKey=Date.newInstance(d.year(),d.month(),1);
@@ -289,6 +367,7 @@ public with sharing class M07V2Store {
         List<Mark07_History__c> rows=[SELECT Id,Record_Date__c,Scores_JSON__c FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c>=:lookback WITH USER_MODE ORDER BY Record_Date__c LIMIT 210];
         M07Api.require(rows.size()<210,'Correction spans too many active history dates; batch repair required before saving');
         Map<Date,M07V2Engine.Result> days=new Map<Date,M07V2Engine.Result>();
+        for(Mark07_History__c row:M07Archive.read(pid,lookback,Date.today().addDays(-30),210,'scores'))days.put(row.Record_Date__c,resultOf(row));
         for(Mark07_History__c row:rows)days.put(row.Record_Date__c,resultOf(row));
         List<Mark07_History__c> writes=new List<Mark07_History__c>();
         for(Mark07_History__c row:rows){
@@ -316,7 +395,7 @@ public with sharing class M07V2Store {
         return new Map<String,Object>{'date'=>row.Record_Date__c,'externalKey'=>row.External_Key__c,'version'=>2,'source'=>'salesforce','calculationVersion'=>row.Calculation_Version__c,
             'timeZone'=>row.Time_Zone__c,'revision'=>row.Revision__c,'inputs'=>mapJson(row.Inputs_JSON__c),'scores'=>result.scores,'scoreUnits'=>result.scoreUnits,
             'healthMix'=>healthMix(result.scores),'series'=>result.series,'finalized'=>result.finalized,'explanation'=>result.explanation,'xp'=>xpSnapshot(p,t,row.Record_Date__c,result,rules),
-            'completedTasks'=>listJson(row.Tasks_JSON__c),'achievements'=>listJson(row.Achievements_JSON__c),'rollingBadges'=>result.explanation.get('rollingBadges'),'financial'=>finance};
+            'activity'=>mapJson(row.Activity_JSON__c),'completedTasks'=>listJson(row.Tasks_JSON__c),'achievements'=>listJson(row.Achievements_JSON__c),'rollingBadges'=>result.explanation.get('rollingBadges'),'financial'=>finance};
     }
     public static Map<String,Object> readDay(Mark07_Profile__c p,Date dt){
         Mark07_History__c row=findDay(p,dt);
@@ -329,6 +408,8 @@ public with sharing class M07V2Store {
         Date afterDate=cursor==null?fromDate.addDays(-1):cursor;
         List<Mark07_History__c> rows=Database.queryWithBinds('SELECT '+COLUMNS+' FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c>=:fromDate AND Record_Date__c<=:toDate AND Record_Date__c>:afterDate ORDER BY Record_Date__c LIMIT :queryLimit',
             new Map<String,Object>{'pid'=>p.Id,'fromDate'=>fromDate,'toDate'=>toDate,'afterDate'=>afterDate,'queryLimit'=>pageSize+1},AccessLevel.USER_MODE);
+        M07Api.require(afterDate>=fromDate.addDays(-1)&&afterDate<=toDate,'Invalid cursor');
+        rows=M07Archive.mergeDays(rows,p.Id,afterDate.addDays(1)>fromDate?afterDate.addDays(1):fromDate,toDate,pageSize+1,'full');
         Timeline timeline=new Timeline(p);M07Engine.Rules rules=M07Daily.context(p).rules;
         List<Object> items=new List<Object>();Date nextCursor;
         for(Mark07_History__c row:rows){
@@ -369,7 +450,7 @@ public with sharing class M07V2Store {
             if(keyValue=='openingBalance'){change.Opening_Balance__c=value;p.Opening_Balance__c=value;}else{change.Savings_Goal__c=value;p.Savings_Goal__c=value;}
         }
         Database.update(change,AccessLevel.USER_MODE);
-        if(p.V2_Start_Date__c!=null)refresh(p,new Timeline(p),p.V2_Start_Date__c,M07Daily.context(p).rules);
+        if(p.V2_Start_Date__c!=null)refresh(p,new Timeline(p),Date.today().addDays(-29),M07Daily.context(p).rules);
         return settingsView(p);
     }
     public static Object overview(Mark07_Profile__c p,Boolean rewards){
@@ -381,7 +462,8 @@ public with sharing class M07V2Store {
         Id pid=p.Id;Date today=Date.today(),startDate=today.addDays(1-days);
         Map<String,Decimal> totals=new Map<String,Decimal>();Map<String,Integer> counts=new Map<String,Integer>();
         Map<String,Object> current;
-        for(Mark07_History__c row:[SELECT Record_Date__c,Scores_JSON__c FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c>=:startDate AND Record_Date__c<=:today WITH USER_MODE ORDER BY Record_Date__c]){
+        List<Mark07_History__c> periodRows=[SELECT Record_Date__c,Scores_JSON__c FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c>=:startDate AND Record_Date__c<=:today WITH USER_MODE ORDER BY Record_Date__c];
+        for(Mark07_History__c row:M07Archive.mergeDays(periodRows,pid,startDate,today,days,'scores')){
             M07V2Engine.Result result=resultOf(row);project(p,t,row.Record_Date__c,result,rules);
             for(String k:result.scores.keySet()){
                 Decimal v=result.scores.get(k);if(v==null)continue;

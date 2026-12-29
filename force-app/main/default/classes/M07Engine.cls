@@ -72,20 +72,20 @@ public with sharing class M07Engine {
         check(found.size()==1,'Expected one active profile for this user.');
         Id profileId=found[0].Id;
         return load(found[0].External_Key__c,[SELECT External_Key__c, Type__c, Active__c,
-            Skill_Status__c, Category__c, Settings_JSON__c FROM Mark07_Config__c
-            WHERE Profile__c = :profileId WITH USER_MODE]);
+            Skill_Status__c, Category__c, Settings_JSON__c FROM Mark07_Action__c
+            WHERE Profile__c = :profileId AND Type__c NOT IN ('Task','Long Term Task','Goal','Problem','Learning Implementation') WITH USER_MODE]);
     }
-    public static Context load(String profileKey,List<Mark07_Config__c> rows) {
+    public static Context load(String profileKey,List<Mark07_Action__c> rows) {
         Context ctx = new Context();
         ctx.rules = defaults();
         String prefix = profileKey+'-';
-        for (Mark07_Config__c row : rows) {
+        for (Mark07_Action__c row : rows) {
             if (row.External_Key__c == prefix+'engine-v2' && row.Active__c) {
                 ctx.rules=(Rules)JSON.deserialize(row.Settings_JSON__c,Rules.class);
                 ctx.source='Salesforce v2';
             }
         }
-        for (Mark07_Config__c row : rows) {
+        for (Mark07_Action__c row : rows) {
             String key = row.External_Key__c;
             String shortKey = key.startsWith(prefix) ? key.substring(prefix.length()) : key;
             if (!row.Active__c) { ctx.disabled.add(shortKey); continue; }

@@ -1,0 +1,3 @@
+<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
+<fullName>Skill</fullName><active>true</active><label>Skill</label>
+</RecordType>

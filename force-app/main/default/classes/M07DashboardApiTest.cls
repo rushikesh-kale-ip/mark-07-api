@@ -45,18 +45,17 @@ private class M07DashboardApiTest {
         Id pid=makeProfile().Id;
         Id parentId=phaseRow(pid,'a-main',null).Id;
         phaseRow(pid,'z-sub',parentId);
-        insert new List<Mark07_Config__c>{
-            new Mark07_Config__c(Name='DSA',Profile__c=pid,External_Key__c='ds',Active__c=true,Type__c='Skill',Skill_Status__c='Active',Category__c='CAREER',Settings_JSON__c='{"targetMinutes":45}'),
-            new Mark07_Config__c(Name='Future',Profile__c=pid,External_Key__c='fs',Active__c=true,Type__c='Skill',Skill_Status__c='Future',Category__c='CREATIVITY'),
-            new Mark07_Config__c(Name='Health',Profile__c=pid,External_Key__c='tag',Active__c=true,Type__c='Reflection Tag')};
-        insert new Mark07_Progression__c(Name='DSA progression',Profile__c=pid,External_Key__c='progress',Scope__c='Skill',Subject_Key__c='ds',Total_XP__c=25,Practice_Minutes__c=75);
+        insert new List<Mark07_Action__c>{
+            new Mark07_Action__c(Name='DSA',Profile__c=pid,External_Key__c='ds',Active__c=true,Type__c='Skill',Skill_Status__c='Active',Category__c='CAREER',Settings_JSON__c='{"targetMinutes":45}'),
+            new Mark07_Action__c(Name='Future',Profile__c=pid,External_Key__c='fs',Active__c=true,Type__c='Skill',Skill_Status__c='Future',Category__c='CREATIVITY'),
+            new Mark07_Action__c(Name='Health',Profile__c=pid,External_Key__c='tag',Active__c=true,Type__c='Reflection Tag')};
+        M07Lifetime.mergeProgress(pid,new List<M07Lifetime.Entry>{M07Lifetime.fromFields(new Map<String,Object>{'Name'=>'DSA progression','External_Key__c'=>'progress','Scope__c'=>'Skill','Subject_Key__c'=>'ds','Total_XP__c'=>25,'Practice_Minutes__c'=>75})});
         insert new List<Mark07_Knowledge__c>{
             new Mark07_Knowledge__c(Name='One',Profile__c=pid,External_Key__c='a1',Active__c=true,Type__c='Affirmation',Content__c='A small step.'),
             new Mark07_Knowledge__c(Name='Two',Profile__c=pid,External_Key__c='a2',Active__c=false,Type__c='Affirmation',Content__c='Hidden')};
-        insert new List<Mark07_Task__c>{
-            new Mark07_Task__c(Name='Second',Profile__c=pid,External_Key__c='t2',Priority__c='P2',Status__c='Open'),
-            new Mark07_Task__c(Name='First',Profile__c=pid,External_Key__c='t1',Priority__c='P1',Status__c='Blocked',Obstacle__c='Waiting')};
-        insert new Mark07_Notification__c(Profile__c=pid,External_Key__c='n1',Title__c='Test',Type__c='Suggestion');
+        insert new List<Mark07_Action__c>{
+            new Mark07_Action__c(Name='Second',Profile__c=pid,External_Key__c='t2',Priority__c='P2',Status__c='Open'),
+            new Mark07_Action__c(Name='First',Profile__c=pid,External_Key__c='t1',Priority__c='P1',Status__c='Blocked',Obstacle__c='Waiting')};
         List<Mark07_Daily__c> days=new List<Mark07_Daily__c>();
         for(Integer i=0;i<5;i++){
             M07Engine.Result snap=new M07Engine.Result();snap.recorded=true;
@@ -81,7 +80,6 @@ private class M07DashboardApiTest {
         System.assertEquals('P1',((Map<String,Object>)tasks[0]).get('priority'));
         System.assertEquals('Today',((Map<String,Object>)data.get('reflection')).get('journal'));
         System.assertEquals(2,((Map<String,Object>)data.get('lifeScores')).get('anxiety'));
-        System.assertEquals(1,data.get('unreadCount'));
         System.assert(JSON.serialize(data.get('insights')).contains('Improvement'));
         System.assert(!JSON.serialize(data).contains('Past private note'));
     }

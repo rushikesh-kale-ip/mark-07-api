@@ -4,15 +4,15 @@ public with sharing class M07Backup {
     public static Object run(Mark07_Profile__c p,String method,String action){
         if(method=='GET' && action=='export'){
             String entity=M07Api.param('entity');
-            if(String.isBlank(entity))return new Map<String,Object>{'version'=>1,'profileKey'=>p.External_Key__c,'entities'=>new List<String>{'profile','config','phases','knowledge','tasks','daily','progress','rewards','notifications'}};
-            M07Api.require(M07Catalog.OBJECTS.containsKey(entity) && entity!='skills','Unknown export entity');
+            if(String.isBlank(entity))return new Map<String,Object>{'version'=>1,'profileKey'=>p.External_Key__c,'entities'=>new List<String>{'profile','config','phases','knowledge','tasks','daily','progress','rewards','actions'}};
+            M07Api.require((M07Catalog.OBJECTS.containsKey(entity) || entity=='progress' || entity=='rewards') && entity!='skills','Unknown export entity');
             return new Map<String,Object>{'version'=>1,'profileKey'=>p.External_Key__c,'entity'=>entity,'page'=>M07Catalog.page(p,entity,M07Api.param('after'),5)};
         }
         M07Api.require(method=='POST' && new Set<String>{'validate','restore'}.contains(action),'Unknown backup operation');
         Map<String,Object> input=M07Api.body();
         M07Api.require(M07Api.str(input.get('version'))=='1' && M07Api.str(input.get('profileKey'))==p.External_Key__c,'Backup version or owner mismatch');
         String entity=M07Api.str(input.get('entity'));
-        M07Api.require(new Set<String>{'config','phases','knowledge','tasks','daily'}.contains(entity),'Derived entities are audit-only; restore source entities');
+        M07Api.require(new Set<String>{'config','phases','knowledge','tasks','actions','daily'}.contains(entity),'Derived entities are audit-only; restore source entities');
         List<Object> records=(List<Object>)input.get('records');
         M07Api.require(records!=null && records.size()>0 && records.size()<=(entity=='daily'?1:5),'Restore one day or up to five source rows at a time');
         Savepoint previewPoint;
@@ -83,6 +83,9 @@ public with sharing class M07Backup {
                     String skillKey=(String)row.get('Skill_Key__c');
                     if(!String.isBlank(skillKey))M07Catalog.find(p,'skills',skillKey);
                 }
+                if(entity=='tasks' && row.get('Type__c')==null)row.put('Type__c','Task');
+                if(entity=='tasks')M07Api.require(new Set<String>{'Task','Long Term Task'}.contains((String)row.get('Type__c')),'Invalid task type');
+                if(entity=='actions')M07Api.require(new Set<String>{'Goal','Problem','Learning Implementation'}.contains((String)row.get('Type__c')),'Invalid action type');
                 Database.insert(row,AccessLevel.USER_MODE);
             }
             inserted++;

@@ -2,7 +2,7 @@
 private class M07EngineTest {
     private static Date today(){return Date.newInstance(2026,12,26);}
     private static M07Engine.Context setupRules(){
-        M07Engine.Context c=M07Engine.load('test',new List<Mark07_Config__c>());
+        M07Engine.Context c=M07Engine.load('test',new List<Mark07_Action__c>());
         c.skills.put('dsa',new M07Engine.Skill('CAREER',30));
         c.skills.put('english',new M07Engine.Skill('PERSONALITY',20));
         return c;
@@ -132,13 +132,13 @@ private class M07EngineTest {
     @IsTest static void readSettings(){
         M07Engine.Rules r=M07Engine.defaults();
         r.taskPoints=4;
-        List<Mark07_Config__c> rows=new List<Mark07_Config__c>{
-            new Mark07_Config__c(Active__c=true,External_Key__c='p-engine-v2',Settings_JSON__c=JSON.serialize(r)),
-            new Mark07_Config__c(Active__c=true,External_Key__c='p-ranks',Type__c='Rank Threshold',Settings_JSON__c=JSON.serialize(new Map<String,Object>{'tiers'=>r.ranks,'xpPerLevel'=>250})),
-            new Mark07_Config__c(Active__c=true,External_Key__c='p-mastery',Type__c='XP Rule',Settings_JSON__c=JSON.serialize(new Map<String,Object>{'tiers'=>r.mastery})),
-            new Mark07_Config__c(Active__c=true,External_Key__c='p-skill-js',Category__c='CAREER',Type__c='Skill',Skill_Status__c='Active',Settings_JSON__c='{"unit":"minutes","weekdays":[6]}'),
-            new Mark07_Config__c(Active__c=true,External_Key__c='p-skill-art',Type__c='Skill',Skill_Status__c='Future'),
-            new Mark07_Config__c(Active__c=false,External_Key__c='p-routine-bath')};
+        List<Mark07_Action__c> rows=new List<Mark07_Action__c>{
+            new Mark07_Action__c(Active__c=true,External_Key__c='p-engine-v2',Settings_JSON__c=JSON.serialize(r)),
+            new Mark07_Action__c(Active__c=true,External_Key__c='p-ranks',Type__c='Rank Threshold',Settings_JSON__c=JSON.serialize(new Map<String,Object>{'tiers'=>r.ranks,'xpPerLevel'=>250})),
+            new Mark07_Action__c(Active__c=true,External_Key__c='p-mastery',Type__c='XP Rule',Settings_JSON__c=JSON.serialize(new Map<String,Object>{'tiers'=>r.mastery})),
+            new Mark07_Action__c(Active__c=true,External_Key__c='p-skill-js',Category__c='CAREER',Type__c='Skill',Skill_Status__c='Active',Settings_JSON__c='{"unit":"minutes","weekdays":[6]}'),
+            new Mark07_Action__c(Active__c=true,External_Key__c='p-skill-art',Type__c='Skill',Skill_Status__c='Future'),
+            new Mark07_Action__c(Active__c=false,External_Key__c='p-routine-bath')};
         M07Engine.Context c=M07Engine.load('p',rows);
         System.assertEquals(4,c.rules.taskPoints);System.assertEquals(1,c.skills.size());
         M07Engine.Day d=full();d.scheduled.clear();d.practice.clear();

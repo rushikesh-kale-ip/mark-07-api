@@ -1,0 +1,21 @@
+<template>
+ <lightning-card title="MARK 07 storage" icon-name="standard:database">
+  <div class="slds-p-horizontal_medium">
+   <template lwc:if={busy}><lightning-spinner alternative-text="Checking storage" size="small"></lightning-spinner></template>
+   <p>{usage}</p>
+   <p>Daily records — {data.daily} total, {data.dailyEligible} at least 7 days old</p>
+   <p>History — {data.history} total, {data.eligible} at least 30 days old</p>
+   <p class="slds-m-vertical_small">Archive and verify up to five days at a time. Daily cleanup checks up to 25 records. History cleanup checks the archive again.</p>
+   <div class="slds-grid slds-wrap slds-gutters_x-small">
+    <lightning-button label="Refresh" onclick={refresh} disabled={busy}></lightning-button>
+    <lightning-button label="Archive oldest five" variant="brand" onclick={archive} disabled={busy}></lightning-button>
+    <lightning-button label="Clean Daily" onclick={daily} disabled={busy}></lightning-button>
+    <lightning-button label="Verify archive" onclick={verify} disabled={busy}></lightning-button>
+    <lightning-button label="Delete verified History" variant="destructive-text" onclick={history} disabled={locked}></lightning-button>
+   </div>
+   <lightning-input type="date" label="Restore one archived day" onchange={choose}></lightning-input>
+   <lightning-button label="Restore to History" onclick={restore} disabled={busy}></lightning-button>
+   <p role="status" class="slds-m-top_small">{message}</p>
+  </div>
+ </lightning-card>
+</template>
