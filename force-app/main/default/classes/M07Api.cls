@@ -8,8 +8,8 @@ public with sharing class M07Api {
     public static Mark07_Profile__c profile(Boolean lockRow){
         Id actor=UserInfo.getUserId();
         List<Mark07_Profile__c> rows;
-        if(lockRow)rows=[SELECT Id,External_Key__c,Journey_Start_Date__c,Total_XP__c,Current_Streak__c,Longest_Streak__c,Last_Recorded_Date__c,Rank__c,Level__c,Display_Name__c FROM Mark07_Profile__c WHERE User__c=:actor AND Active__c=true WITH USER_MODE LIMIT 2 FOR UPDATE];
-        else rows=[SELECT Id,External_Key__c,Journey_Start_Date__c,Total_XP__c,Current_Streak__c,Longest_Streak__c,Last_Recorded_Date__c,Rank__c,Level__c,Display_Name__c FROM Mark07_Profile__c WHERE User__c=:actor AND Active__c=true WITH USER_MODE LIMIT 2];
+        if(lockRow)rows=[SELECT Id,External_Key__c,Journey_Start_Date__c,Total_XP__c,Current_Streak__c,Longest_Streak__c,Last_Recorded_Date__c,Rank__c,Level__c,Display_Name__c,V2_Start_Date__c,Opening_Balance__c,Savings_Goal__c FROM Mark07_Profile__c WHERE User__c=:actor AND Active__c=true WITH USER_MODE LIMIT 2 FOR UPDATE];
+        else rows=[SELECT Id,External_Key__c,Journey_Start_Date__c,Total_XP__c,Current_Streak__c,Longest_Streak__c,Last_Recorded_Date__c,Rank__c,Level__c,Display_Name__c,V2_Start_Date__c,Opening_Balance__c,Savings_Goal__c FROM Mark07_Profile__c WHERE User__c=:actor AND Active__c=true WITH USER_MODE LIMIT 2];
         require(rows.size()==1,'Expected one active profile');
         return rows[0];
     }
@@ -43,6 +43,8 @@ public with sharing class M07Api {
             String k=parts.isEmpty()?null:parts[0];
             String action=parts.size()==2?parts[1]:null;
             Object data;
+            if(writeOp && p.V2_Start_Date__c!=null && (module=='daily'||module=='backup'||(module=='tasks'&&action=='complete')))
+                throw new ApiException('Daily tracking has moved to v2; use the new endpoint');
             if(module=='daily'){
                 require(k!=null && action==null,'Date required');
                 Date dt=day(k);

@@ -74,6 +74,7 @@ public with sharing class M07Daily {
         return persist(p,dt,patch,extra,null,null);
     }
     public static Object persist(Mark07_Profile__c p,Date dt,Map<String,Object> patch,DoneTask extra,List<DoneTask> restored,M07Engine.Context restoreContext){
+        M07Api.require(p.V2_Start_Date__c==null,'Legacy saving is disabled after v2 activation');
         Id pid=p.Id;Date today=Date.today();
         M07Api.require(p.Journey_Start_Date__c!=null && dt>=p.Journey_Start_Date__c && dt<=today,'Day outside tracking period');
         Mark07_Daily__c row=existing(pid,dt);

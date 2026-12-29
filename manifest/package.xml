@@ -30,11 +30,28 @@
         <members>M07SkillsApi</members>
         <members>M07TasksApi</members>
         <members>M07Xp</members>
+        <members>M07V2Inputs</members>
+        <members>M07V2Engine</members>
+        <members>M07V2Store</members>
+        <members>M07V2Api</members>
+        <members>M07V2Test</members>
         <name>ApexClass</name>
     </types>
     <types>
         <members>MARK_07_Integration_Access</members>
         <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Mark07_History__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Mark07_Profile__c.Opening_Balance__c</members>
+        <members>Mark07_Profile__c.Savings_Goal__c</members>
+        <members>Mark07_Profile__c.V2_Start_Date__c</members>
+        <members>Mark07_Daily__c.V2_Inputs_JSON__c</members>
+        <members>Mark07_Daily__c.V2_Revision__c</members>
+        <name>CustomField</name>
     </types>
     <version>64.0</version>
 </Package>
