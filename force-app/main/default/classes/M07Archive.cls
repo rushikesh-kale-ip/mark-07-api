@@ -1,5 +1,6 @@
 public with sharing class M07Archive {
     // One indexed day per profile. Archive writes never share a transaction with normal DML.
+    @TestVisible private static Boolean forbidRead=false;
     @TestVisible private static Map<String,Mark07_Archive__b> fake=new Map<String,Mark07_Archive__b>();
     public static final String FIELDS='Id,Profile__c,External_Key__c,Record_Date__c,Calculation_Version__c,Time_Zone__c,Revision__c,Last_Request_Id__c,Last_Request_Hash__c,Inputs_JSON__c,Scores_JSON__c,XP_JSON__c,Tasks_JSON__c,Achievements_JSON__c,Financial_JSON__c,Daily_XP__c,Saved_Amount__c,Daily_Strain__c,Finalized__c,Work_Logged__c,Work_Excluded__c,Activity_JSON__c';
     public static Mark07_Archive__b encode(Mark07_History__c h){
@@ -16,6 +17,7 @@ public with sharing class M07Archive {
     }
     public static void store(List<Mark07_Archive__b> batch){
         if(batch.isEmpty())return;
+        M07Api.require(!Trigger.isExecuting,'Archive writes must run outside triggers');
         if(Test.isRunningTest()){
             for(Mark07_Archive__b a:batch)fake.put(a.Person__c+a.Day_Key__c,a);
             return;
@@ -37,6 +39,7 @@ public with sharing class M07Archive {
         return h;
     }
     public static List<Mark07_History__c> read(Id pid,Date first,Date last,Integer cap,String mode){
+        M07Api.require(!Trigger.isExecuting && !forbidRead,'Archive reads must run outside write paths');
         List<Mark07_History__c> result=new List<Mark07_History__c>();
         if(first==null||first>last)return result;
         String ownerKey=String.valueOf(pid),lo=String.valueOf(first),hi=String.valueOf(last);

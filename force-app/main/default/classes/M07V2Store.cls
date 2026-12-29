@@ -29,11 +29,11 @@ public with sharing class M07V2Store {
         return result;
     }
     private static Integer revision(Mark07_History__c row){return row==null?0:M07Api.num(row.Revision__c);}
-    private static Mark07_History__c findDay(Mark07_Profile__c profileRow,Date dt){
+    private static Mark07_History__c findDay(Mark07_Profile__c profileRow,Date dt,Boolean includeArchive){
         List<Mark07_History__c> rows=Database.queryWithBinds('SELECT '+COLUMNS+' FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c=:dt LIMIT 2',
             new Map<String,Object>{'pid'=>profileRow.Id,'dt'=>dt},AccessLevel.USER_MODE);
         M07Api.require(rows.size()<2,'Duplicate history date');
-        if(rows.isEmpty() && dt<=Date.today().addDays(-30))rows=M07Archive.read(profileRow.Id,dt,dt,1,'full');
+        if(includeArchive && rows.isEmpty() && dt<=Date.today().addDays(-30))rows=M07Archive.read(profileRow.Id,dt,dt,1,'full');
         return rows.isEmpty()?null:rows[0];
     }
     private static void start(Mark07_Profile__c p,Date dt){
@@ -65,11 +65,11 @@ public with sharing class M07V2Store {
         Decimal rev=M07V2Inputs.numberValue(request.get('expectedRevision'));
         M07Api.require(rev>=0&&rev<=2147483646&&rev.setScale(0)==rev,'Invalid expectedRevision');
         Map<String,Object> values=M07V2Inputs.clean(sec,M07V2Inputs.objectMap(request.get('values')));
-        Mark07_History__c old=findDay(p,dt);
+        Mark07_History__c old=findDay(p,dt,false);
         String hashValue=EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256',Blob.valueOf(JSON.serialize(request))));
         if(old!=null&&old.Last_Request_Id__c==req){
             if(old.Last_Request_Hash__c!=hashValue)throw new ConflictException('requestId already used with different values');
-            return readDay(p,dt);
+            return readDay(p,dt,false);
         }
         if(rev!=revision(old))throw new ConflictException('Stale revision; reload this date');
         start(p,dt);
@@ -79,9 +79,9 @@ public with sharing class M07V2Store {
     }
     public static Object completeTask(Mark07_Profile__c p,String k){
         Date dt=Date.today();
-        Mark07_History__c old=findDay(p,dt);
+        Mark07_History__c old=findDay(p,dt,false);
         List<Object> done=old==null?new List<Object>():listJson(old.Tasks_JSON__c);
-        for(Object item:done)if(M07V2Inputs.objectMap(item).get('key')==k)return readDay(p,dt);
+        for(Object item:done)if(M07V2Inputs.objectMap(item).get('key')==k)return readDay(p,dt,false);
         start(p,dt);
         SObject taskRow=M07Catalog.find(p,'tasks',k);
         done.add(new Map<String,Object>{'key'=>k,'name'=>taskRow.get('Name'),'priority'=>taskRow.get('Priority__c'),
@@ -104,7 +104,7 @@ public with sharing class M07V2Store {
         try{upsert working;}finally{
             pendingProfile=null;pendingOld=null;pendingTasks=null;pendingRequest=null;pendingHash=null;
         }
-        return readDay(p,dt);
+        return readDay(p,dt,false);
     }
     private static Mark07_Profile__c pendingProfile;
     private static Mark07_History__c pendingOld;
@@ -120,7 +120,7 @@ public with sharing class M07V2Store {
             Mark07_Profile__c p=pendingProfile==null?M07Api.profile(true):pendingProfile;
             Date dt=working.Record_Date__c;
             M07Api.require(p.Id==working.Profile__c && dt!=null && dt>=Date.today().addDays(-4) && dt<=Date.today(),'Invalid profile or edit window');
-            Mark07_History__c old=pendingProfile==null?findDay(p,dt):pendingOld;
+            Mark07_History__c old=pendingProfile==null?findDay(p,dt,false):pendingOld;
             Map<String,Object> inputs=mapJson(working.V2_Inputs_JSON__c);
             if(beforeSave){
                 M07Api.require(priorDay==null||priorDay.V2_Revision__c!=null,'Legacy Daily is protected');
@@ -201,7 +201,7 @@ public with sharing class M07V2Store {
         M07Engine.Rules rules=M07Daily.context(p).rules;
         Integer xp=M07Xp.reconcile(M07Api.num(p.Total_XP__c),oldXP,current.xp);
         reconcileProgress(p,dt,prior,current,rules);
-        Timeline timeline=new Timeline(p);
+        Timeline timeline=new Timeline(p,false);
         Set<Date> logged=timeline.checkins;
         M07Consistency.Stats streak=M07Consistency.calculate(logged,p.Journey_Start_Date__c,Date.today());
         M07Rank.Standing standing=M07Rank.calculate(xp,rules);
@@ -273,11 +273,15 @@ public with sharing class M07V2Store {
         public Decimal totalSaved=0;
         public Integer totalXP=0;
         public Date startDate;
-        public Timeline(Mark07_Profile__c p){
+        public M07ArchiveIndex writeIndex;
+        public Timeline(Mark07_Profile__c p){initialize(p,true);}
+        public Timeline(Mark07_Profile__c p,Boolean includeArchive){initialize(p,includeArchive);}
+        private void initialize(Mark07_Profile__c p,Boolean includeArchive){
             startDate=p.V2_Start_Date__c;Id pid=p.Id;Date legacyEnd=startDate==null?Date.today().addDays(1):startDate;
             List<Mark07_History__c> rows=[SELECT Record_Date__c,Daily_XP__c,Saved_Amount__c,Daily_Strain__c,Finalized__c,Work_Logged__c,Work_Excluded__c
                 FROM Mark07_History__c WHERE Profile__c=:pid WITH USER_MODE ORDER BY Record_Date__c LIMIT 10001];
-            rows=M07Archive.mergeDays(rows,pid,startDate,Date.today().addDays(-30),10001,'index');
+            if(includeArchive)rows=M07Archive.mergeDays(rows,pid,startDate,Date.today().addDays(-30),10001,'index');
+            else {writeIndex=M07ArchiveIndex.load(p);rows=writeIndex.mergeLive(rows);}
             M07Api.require(rows.size()<=10000,'History index capacity exceeded');
             for(Mark07_History__c row:rows){
                 Date d=row.Record_Date__c,monthKey=Date.newInstance(d.year(),d.month(),1);
@@ -366,8 +370,8 @@ public with sharing class M07V2Store {
         Date lookback=fromDate.addDays(-29);
         List<Mark07_History__c> rows=[SELECT Id,Record_Date__c,Scores_JSON__c FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c>=:lookback WITH USER_MODE ORDER BY Record_Date__c LIMIT 210];
         M07Api.require(rows.size()<210,'Correction spans too many active history dates; batch repair required before saving');
-        Map<Date,M07V2Engine.Result> days=new Map<Date,M07V2Engine.Result>();
-        for(Mark07_History__c row:M07Archive.read(pid,lookback,Date.today().addDays(-30),210,'scores'))days.put(row.Record_Date__c,resultOf(row));
+        M07Api.require(t.writeIndex!=null,'Refresh requires a normal-DML timeline');
+        Map<Date,M07V2Engine.Result> days=t.writeIndex.badgeDays(lookback);
         for(Mark07_History__c row:rows)days.put(row.Record_Date__c,resultOf(row));
         List<Mark07_History__c> writes=new List<Mark07_History__c>();
         for(Mark07_History__c row:rows){
@@ -397,11 +401,12 @@ public with sharing class M07V2Store {
             'healthMix'=>healthMix(result.scores),'series'=>result.series,'finalized'=>result.finalized,'explanation'=>result.explanation,'xp'=>xpSnapshot(p,t,row.Record_Date__c,result,rules),
             'activity'=>mapJson(row.Activity_JSON__c),'completedTasks'=>listJson(row.Tasks_JSON__c),'achievements'=>listJson(row.Achievements_JSON__c),'rollingBadges'=>result.explanation.get('rollingBadges'),'financial'=>finance};
     }
-    public static Map<String,Object> readDay(Mark07_Profile__c p,Date dt){
-        Mark07_History__c row=findDay(p,dt);
+    public static Map<String,Object> readDay(Mark07_Profile__c p,Date dt){return readDay(p,dt,true);}
+    private static Map<String,Object> readDay(Mark07_Profile__c p,Date dt,Boolean includeArchive){
+        Mark07_History__c row=findDay(p,dt,includeArchive);
         if(row==null)return new Map<String,Object>{'date'=>dt,'revision'=>0,'exists'=>false,'inputs'=>new Map<String,Object>(),'scores'=>new Map<String,Object>(),
             'series'=>new Map<String,Object>(),'completedTasks'=>new List<Object>(),'achievements'=>new List<Object>()};
-        Map<String,Object> out=view(p,row,new Timeline(p),M07Daily.context(p).rules);out.put('exists',true);return out;
+        Map<String,Object> out=view(p,row,new Timeline(p,includeArchive),M07Daily.context(p).rules);out.put('exists',true);return out;
     }
     public static Object page(Mark07_Profile__c p,Date fromDate,Date toDate,Date cursor,Integer pageSize,String metric){
         M07Api.require(fromDate<=toDate&&pageSize>=1&&pageSize<=10,'Invalid history range or page size');
@@ -450,7 +455,7 @@ public with sharing class M07V2Store {
             if(keyValue=='openingBalance'){change.Opening_Balance__c=value;p.Opening_Balance__c=value;}else{change.Savings_Goal__c=value;p.Savings_Goal__c=value;}
         }
         Database.update(change,AccessLevel.USER_MODE);
-        if(p.V2_Start_Date__c!=null)refresh(p,new Timeline(p),Date.today().addDays(-29),M07Daily.context(p).rules);
+        if(p.V2_Start_Date__c!=null)refresh(p,new Timeline(p,false),Date.today().addDays(-29),M07Daily.context(p).rules);
         return settingsView(p);
     }
     public static Object overview(Mark07_Profile__c p,Boolean rewards){

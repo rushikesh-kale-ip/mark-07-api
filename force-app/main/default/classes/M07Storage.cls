@@ -42,10 +42,12 @@ public with sharing class M07Storage implements Schedulable {
             throw new AuraHandledException('Clean up matching Daily rows before deleting History.');
         return live;
     }
+    public static Integer initializeWriteIndex(){return M07ArchiveIndex.rebuild(M07Api.profile(true));}
     @AuraEnabled public static Integer verifyArchive(){return verified(M07Api.profile(false).Id).size();}
     @AuraEnabled public static Integer cleanHistory(){
-        Id pid=M07Api.profile(true).Id;
-        List<Mark07_History__c> live=verified(pid);
+        Mark07_Profile__c p=M07Api.profile(true);
+        List<Mark07_History__c> live=verified(p.Id);
+        M07ArchiveIndex.rememberVerified(p,live);
         delete live;
         return live.size();
     }

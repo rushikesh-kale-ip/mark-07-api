@@ -3,7 +3,7 @@ private class M07ArchiveTest {
     @TestSetup static void seed(){
         insert new Mark07_Profile__c(Name='Storage',Display_Name__c='Storage',Active__c=true,External_Key__c='storage',
             User_Key__c=String.valueOf(UserInfo.getUserId()),User__c=UserInfo.getUserId(),Journey_Start_Date__c=Date.today().addDays(-100),
-            V2_Start_Date__c=Date.today().addDays(-90),Total_XP__c=0,Level__c=1,Rank__c='Bronze I');
+            V2_Start_Date__c=Date.today().addDays(-90),Archive_Index_JSON__c='[]',Total_XP__c=0,Level__c=1,Rank__c='Bronze I');
     }
     private static Mark07_History__c makeDay(Id pid,Integer age){
         Date d=Date.today().addDays(-age);
@@ -44,9 +44,11 @@ private class M07ArchiveTest {
         Mark07_Daily__c dayRow=new Mark07_Daily__c(Profile__c=p.Id,Record_Date__c=d,External_Key__c=M07Api.key(p,'day-'+String.valueOf(d)),
             V2_Inputs_JSON__c='{"finance":{"saved":10,"impulse":1}}');
         Test.startTest();
+        M07Archive.forbidRead=true;
         insert dayRow;
         dayRow.V2_Inputs_JSON__c='{"finance":{"saved":20,"impulse":1}}';
         update dayRow;
+        M07Archive.forbidRead=false;
         Test.stopTest();
         System.assertEquals(20,[SELECT Cumulative_Savings__c FROM Mark07_Profile__c LIMIT 1].Cumulative_Savings__c);
         System.assertEquals(2,[SELECT Revision__c FROM Mark07_History__c LIMIT 1].Revision__c);
@@ -67,4 +69,61 @@ private class M07ArchiveTest {
         System.assertEquals(1,M07Storage.verifyArchive());
         System.assertEquals(1,[SELECT COUNT() FROM Mark07_History__c]);
     }
+    @IsTest static void writeIndexPreservesArchiveTotals(){
+        Mark07_Profile__c p=M07Api.profile(false);
+        Mark07_History__c h=makeDay(p.Id,30);
+        M07V2Engine.Result archivedScore=new M07V2Engine.Result();
+        archivedScore.scores.put('discipline',80);archivedScore.xp=25;
+        h.Scores_JSON__c=JSON.serialize(archivedScore);
+        h.Daily_XP__c=25;h.Finalized__c=true;
+        insert h;
+        update new Mark07_Profile__c(Id=p.Id,Total_XP__c=25,Cumulative_Savings__c=100);
+        System.assertEquals(1,M07Storage.archive());
+        System.assertEquals(1,M07Storage.initializeWriteIndex());
+        System.assertEquals(1,M07Storage.cleanHistory());
+        System.assertEquals(0,[SELECT COUNT() FROM Mark07_History__c WHERE Record_Date__c=:h.Record_Date__c]);
+        Date d=Date.today().addDays(-4);
+        Test.startTest();
+        M07Archive.forbidRead=true;
+        try{
+            p=M07Api.profile(true);
+            Map<String,Object> first=new Map<String,Object>{
+                'date'=>String.valueOf(d),'section'=>'finance','values'=>new Map<String,Object>{'saved'=>20,'impulse'=>1},
+                'expectedRevision'=>0,'requestId'=>'archived-finance'};
+            Map<String,Object> saved=(Map<String,Object>)M07V2Store.save(p,first);
+            System.assertEquals(true,saved.get('exists'));
+            Map<String,Object> retry=(Map<String,Object>)M07V2Store.save(M07Api.profile(true),first);
+            System.assertEquals(saved.get('revision'),retry.get('revision'),'Retry is idempotent');
+            Map<String,Object> rolling=(Map<String,Object>)saved.get('rollingBadges');
+            System.assert(rolling.containsKey('discipline'),'Archived badge observation should be in range');
+            M07V2Store.settings(M07Api.profile(true),new Map<String,Object>{'openingBalance'=>0,'savingsGoal'=>1000});
+            Mark07_Profile__c stored=[SELECT Total_XP__c,Cumulative_Savings__c,Archive_Index_JSON__c FROM Mark07_Profile__c WHERE Id=:p.Id];
+            System.assertEquals(25,stored.Total_XP__c);
+            System.assertEquals(120,stored.Cumulative_Savings__c);
+            System.assertNotEquals(null,stored.Archive_Index_JSON__c);
+            M07V2Store.Timeline t=new M07V2Store.Timeline(M07Api.profile(false),false);
+            System.assertEquals(120,t.totalSaved);
+            System.assertEquals(25,t.totalXP);
+            System.assert(t.checkins.contains(h.Record_Date__c));
+        }finally{M07Archive.forbidRead=false;}
+        Test.stopTest();
+        // GET still retrieves the full archived snapshot, not the compact index.
+        System.assert(JSON.serialize(M07V2Store.readDay(M07Api.profile(false),h.Record_Date__c)).contains('Original'));
+        System.assertEquals(120,new M07V2Store.Timeline(M07Api.profile(false)).totalSaved);
+    }
+
+    @IsTest static void compressedIndexRead(){
+        Mark07_Profile__c p=M07Api.profile(false);
+        Date d=Date.today().addDays(-30);
+        List<Object> entry=new List<Object>{String.valueOf(d),25,100,20,true,true,false,80,null,null,null,null,null};
+        Compression.ZipWriter writer=new Compression.ZipWriter();
+        writer.addEntry('index.json',Blob.valueOf(JSON.serialize(new List<Object>{entry})));
+        update new Mark07_Profile__c(Id=p.Id,Archive_Index_JSON__c='zip:'+EncodingUtil.base64Encode(writer.getArchive()));
+        M07ArchiveIndex indexData=M07ArchiveIndex.load(p);
+        List<Mark07_History__c> merged=indexData.mergeLive(new List<Mark07_History__c>());
+        System.assertEquals(1,merged.size());
+        System.assertEquals(25,merged[0].Daily_XP__c);
+        System.assertEquals(80,indexData.badgeDays(d).get(d).scores.get('discipline'));
+    }
+
 }

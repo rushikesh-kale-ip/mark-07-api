@@ -20,7 +20,11 @@ private class M07V2Test {
         if(payload!=null)req.requestBody=Blob.valueOf(JSON.serialize(payload));
         if(params!=null)for(String name:params.keySet())req.addParameter(name,params.get(name));
         RestContext.request=req;RestContext.response=new RestResponse();
-        if(verb=='GET')M07V2Api.handleGet();else if(verb=='PUT')M07V2Api.handlePut();else M07V2Api.handlePost();
+        // The fake archive must not conceal a write-path read.
+        M07Archive.forbidRead=verb!='GET';
+        try{
+            if(verb=='GET')M07V2Api.handleGet();else if(verb=='PUT')M07V2Api.handlePut();else M07V2Api.handlePost();
+        }finally{M07Archive.forbidRead=false;}
         String body=RestContext.response.responseBody.toString();System.assertEquals(expected,RestContext.response.statusCode,body);
         Map<String,Object> envelope=jsonMap(body);System.assertEquals(expected==200,envelope.get('ok'));
         return expected==200?(Map<String,Object>)envelope.get('data'):envelope;
