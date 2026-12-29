@@ -33,6 +33,10 @@ global with sharing class M07V2Api {
                         String sizeText=M07Api.param('limit');Integer pageSize=String.isBlank(sizeText)?5:Integer.valueOf(sizeText);
                         data=M07V2Store.page(p,fromDate,toDate,dateParam('cursor',null),pageSize,uri=='progress'?M07Api.param('metric'):null);
                     }
+                }else if(uri=='dashboard'&&!String.isBlank(M07Api.param('days'))){
+                    String period=M07Api.param('days');
+                    M07Api.require(new Set<String>{'7','30','90'}.contains(period),'Invalid overview period');
+                    data=M07V2Store.periodOverview(p,Integer.valueOf(period));
                 }else if(uri=='dashboard'||uri=='rewards')data=M07V2Store.overview(p,uri=='rewards');
                 else if(uri=='profile')data=M07V2Store.settingsView(p);
                 else if(uri=='schema')data=new Map<String,Object>{'ruleId'=>M07V2Engine.VERSION,'fields'=>M07V2Inputs.dictionary()};

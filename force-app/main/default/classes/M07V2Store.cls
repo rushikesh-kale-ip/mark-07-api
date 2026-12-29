@@ -58,6 +58,7 @@ public with sharing class M07V2Store {
     public static Object save(Mark07_Profile__c p,Map<String,Object> request){
         M07Api.require(request.keySet()==new Set<String>{'date','section','values','expectedRevision','requestId'},'Expected date, section, values, expectedRevision and requestId');
         Date dt=M07Api.day(M07Api.str(request.get('date')));
+        M07Api.require(dt>=Date.today().addDays(-4) && dt<=Date.today(),'Only today and the previous four days can be edited.');
         String sec=M07Api.str(request.get('section')),req=M07Api.str(request.get('requestId'));
         M07Api.require(request.get('requestId') instanceof String && !String.isBlank(req)&&req.length()<=100,'Invalid requestId');
         Decimal rev=M07V2Inputs.numberValue(request.get('expectedRevision'));
@@ -300,13 +301,21 @@ public with sharing class M07V2Store {
         }
         if(!writes.isEmpty())update writes;
     }
+    private static Map<String,Decimal> healthMix(Map<String,Decimal> scores){
+        Map<String,Decimal> mix=new Map<String,Decimal>();
+        for(String k:new List<String>{'sleep','nutrition','activity','hygiene'}){
+            Decimal v=scores.get(k);
+            if(v!=null)mix.put(k,v*(k=='hygiene' ? 10 : 30));
+        }
+        return mix;
+    }
     private static Map<String,Object> view(Mark07_Profile__c p,Mark07_History__c row,Timeline t,M07Engine.Rules rules){
         M07V2Engine.Result result=resultOf(row);
         Map<String,Object> finance=project(p,t,row.Record_Date__c,result,rules);
         M07V2Engine.finish(result);
         return new Map<String,Object>{'date'=>row.Record_Date__c,'externalKey'=>row.External_Key__c,'version'=>2,'source'=>'salesforce','calculationVersion'=>row.Calculation_Version__c,
             'timeZone'=>row.Time_Zone__c,'revision'=>row.Revision__c,'inputs'=>mapJson(row.Inputs_JSON__c),'scores'=>result.scores,'scoreUnits'=>result.scoreUnits,
-            'series'=>result.series,'finalized'=>result.finalized,'explanation'=>result.explanation,'xp'=>xpSnapshot(p,t,row.Record_Date__c,result,rules),
+            'healthMix'=>healthMix(result.scores),'series'=>result.series,'finalized'=>result.finalized,'explanation'=>result.explanation,'xp'=>xpSnapshot(p,t,row.Record_Date__c,result,rules),
             'completedTasks'=>listJson(row.Tasks_JSON__c),'achievements'=>listJson(row.Achievements_JSON__c),'rollingBadges'=>result.explanation.get('rollingBadges'),'financial'=>finance};
     }
     public static Map<String,Object> readDay(Mark07_Profile__c p,Date dt){
@@ -364,8 +373,12 @@ public with sharing class M07V2Store {
         return settingsView(p);
     }
     public static Object overview(Mark07_Profile__c p,Boolean rewards){
+        return periodOverview(p,30);
+    }
+    public static Object periodOverview(Mark07_Profile__c p,Integer days){
+        M07Api.require(days==7||days==30||days==90,'Choose 7, 30 or 90 days');
         Timeline t=new Timeline(p);M07Engine.Rules rules=M07Daily.context(p).rules;
-        Id pid=p.Id;Date today=Date.today(),startDate=today.addDays(-29);
+        Id pid=p.Id;Date today=Date.today(),startDate=today.addDays(1-days);
         Map<String,Decimal> totals=new Map<String,Decimal>();Map<String,Integer> counts=new Map<String,Integer>();
         Map<String,Object> current;
         for(Mark07_History__c row:[SELECT Record_Date__c,Scores_JSON__c FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c>=:startDate AND Record_Date__c<=:today WITH USER_MODE ORDER BY Record_Date__c]){
@@ -379,10 +392,25 @@ public with sharing class M07V2Store {
         Map<String,Decimal> averages=new Map<String,Decimal>();Map<String,String> badges=new Map<String,String>();
         for(String k:totals.keySet()){
             Decimal value=totals.get(k)/counts.get(k);averages.put(k,M07V2Engine.rounded(value));
-            if(BADGE_KEYS.contains(k))badges.put(k,badgeName(value));
+            if(days==30 && (BADGE_KEYS.contains(k)||new Set<String>{'health','career','wellness','mental','happiness','economic'}.contains(k)))badges.put(k,badgeName(value));
         }
         M07V2Engine.Result rolling=new M07V2Engine.Result();project(p,t,today,rolling,rules);M07V2Engine.finish(rolling);
-        return new Map<String,Object>{'profile'=>settingsView(p),'progression'=>M07Rank.calculate(M07Api.num(p.Total_XP__c),rules),
+        if(days!=30 && t.startDate!=null){
+            Integer possible=0,worked=0,logged=0,totalDays=0;
+            Date firstDay=startDate<t.startDate ? t.startDate : startDate;
+            for(Date d=firstDay;d<=today;d=d.addDays(1)){
+                Mark07_History__c h=t.byDate.get(d);
+                if((h==null||!h.Work_Excluded__c)&&(weekday(d)||(h!=null&&h.Work_Logged__c))){
+                    possible++;
+                    if(h!=null&&h.Work_Logged__c)worked++;
+                }
+                totalDays++;
+                if(t.checkins.contains(d))logged++;
+            }
+            rolling.scores.put('consistency',possible==0 ? null : M07V2Engine.rounded(100.0*worked/possible));
+            rolling.scores.put('checkinConsistency',totalDays==0 ? null : M07V2Engine.rounded(100.0*logged/totalDays));
+        }
+        return new Map<String,Object>{'periodDays'=>days,'healthMix'=>healthMix(averages),'profile'=>settingsView(p),'progression'=>M07Rank.calculate(M07Api.num(p.Total_XP__c),rules),
             'streak'=>M07Consistency.calculate(t.checkins,p.Journey_Start_Date__c,today),'latest'=>current,'averages'=>averages,'sampleCounts'=>counts,'badges'=>badges,
             'rolling'=>new Map<String,Object>{'consistency'=>rolling.scores.get('consistency'),'checkinConsistency'=>rolling.scores.get('checkinConsistency'),'workStrain'=>rolling.scores.get('workStrain')},
             'mastery'=>M07Catalog.page(p,'progress',null,50),'achievements'=>M07Catalog.page(p,'rewards',null,50)};

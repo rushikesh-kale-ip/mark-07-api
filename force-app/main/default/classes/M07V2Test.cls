@@ -110,4 +110,17 @@ private class M07V2Test {
         callApi('progress','GET',null,new Map<String,String>{'metric'=>'wellness.learning'},200);
         Test.stopTest();
     }
+    @IsTest static void periodAndEditWindow(){
+        Date today=Date.today();
+        Test.startTest();
+        callApi('daily','PUT',request(today.addDays(-5),'health',health(),0,'locked'),null,400);
+        Map<String,Object> saved=callApi('daily','PUT',request(today.addDays(-4),'health',health(),0,'allowed'),null,200);
+        System.assertNotEquals(null,saved.get('healthMix'));
+        callApi('dashboard','GET',null,new Map<String,String>{'days'=>'31'},400);
+        Map<String,Object> summary=callApi('dashboard','GET',null,new Map<String,String>{'days'=>'7'},200);
+        System.assertEquals('7',String.valueOf(summary.get('periodDays')));
+        System.assertNotEquals(null,((Map<String,Object>)summary.get('averages')).get('health'));
+        System.assertEquals(0,((Map<String,Object>)summary.get('badges')).size());
+        Test.stopTest();
+    }
 }
