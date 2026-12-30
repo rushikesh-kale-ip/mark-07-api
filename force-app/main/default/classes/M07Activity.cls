@@ -27,8 +27,8 @@ public with sharing class M07Activity {
     public static String current(Id pid){return JSON.serialize(collect(new Set<Id>{pid}).get(pid),true);}
     public static void capture(List<SObject> added,List<SObject> removed){
         Set<Id> ids=new Set<Id>();
-        if(added!=null)for(SObject item:added)ids.add((Id)item.get('Profile__c'));
-        if(removed!=null)for(SObject item:removed)ids.add((Id)item.get('Profile__c'));
+        if(added!=null)for(SObject item:added)if(item.getSObjectType()!=Mark07_Action__c.SObjectType||item.get('Type__c')!='Plan')ids.add((Id)item.get('Profile__c'));
+        if(removed!=null)for(SObject item:removed)if(item.getSObjectType()!=Mark07_Action__c.SObjectType||item.get('Type__c')!='Plan')ids.add((Id)item.get('Profile__c'));
         if(ids.isEmpty())return;
         Date dt=Date.today();
         List<Mark07_Profile__c> profiles=[SELECT External_Key__c FROM Mark07_Profile__c WHERE Id IN :ids AND V2_Start_Date__c<=:dt FOR UPDATE];

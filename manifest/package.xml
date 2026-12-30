@@ -42,6 +42,13 @@
         <members>M07V2Store</members>
         <members>M07V2Test</members>
         <members>M07Xp</members>
+        <members>M07PlansApi</members>
+        <members>M07NotificationsApi</members>
+        <members>M07LogoutApi</members>
+        <members>M07ReminderJob</members>
+        <members>M07ReminderSchedule</members>
+        <members>M07Notify</members>
+        <members>M07NotificationTest</members>
         <name>ApexClass</name>
     </types>
     <types>
@@ -70,5 +77,6 @@
         <members>MARK_07_Storage</members>
         <name>PermissionSet</name>
     </types>
+    <types><members>M07_Telegram_Chat</members><members>M07_Firebase_Project</members><members>M07_Google_Service_Account</members><members>M07_Notification_Owner</members><name>CustomLabel</name></types>
     <version>64.0</version>
 </Package>

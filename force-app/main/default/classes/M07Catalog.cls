@@ -1,9 +1,10 @@
 public with sharing class M07Catalog {
     public static final Map<String,String> OBJECTS=new Map<String,String>{
-        'actions'=>'Mark07_Action__c','tasks'=>'Mark07_Action__c','skills'=>'Mark07_Action__c','config'=>'Mark07_Action__c','knowledge'=>'Mark07_Knowledge__c',
+        'plans'=>'Mark07_Action__c','actions'=>'Mark07_Action__c','tasks'=>'Mark07_Action__c','skills'=>'Mark07_Action__c','config'=>'Mark07_Action__c','knowledge'=>'Mark07_Knowledge__c',
         'phases'=>'Mark07_Phase__c','profile'=>'Mark07_Profile__c',
         'daily'=>'Mark07_Daily__c'};
     public static final Map<String,String> FIELDS=new Map<String,String>{
+        'plans'=>'Name,External_Key__c,Due_Date__c',
         'actions'=>'Name,External_Key__c,Type__c,Details__c,Due_Date__c,Obstacle__c,Priority__c,Skill_Key__c,Status__c,Active__c',
         'tasks'=>'Name,Type__c,External_Key__c,Details__c,Due_Date__c,Obstacle__c,Priority__c,Skill_Key__c,Status__c',
         'skills'=>'Name,External_Key__c,Active__c,Category__c,Display_Order__c,Input_Type__c,Settings_JSON__c,Skill_Status__c,Type__c',
@@ -15,6 +16,7 @@ public with sharing class M07Catalog {
         'progress'=>'Name,External_Key__c,Scope__c,Subject_Key__c,Total_XP__c,Practice_Minutes__c,Level__c,Mastery__c,Last_Practiced__c',
         'rewards'=>'Name,External_Key__c,Rule_Key__c,Reward_XP__c,Unlocked_At__c,Evidence_JSON__c'};
     private static final Map<String,String> EDITS=new Map<String,String>{
+        'plans'=>'Name,Due_Date__c',
         'actions'=>'Name,Type__c,Details__c,Due_Date__c,Status__c,Active__c',
         'tasks'=>'Name,Type__c,Details__c,Due_Date__c,Obstacle__c,Priority__c,Skill_Key__c,Status__c',
         'skills'=>'Name,Active__c,Category__c,Display_Order__c,Settings_JSON__c,Skill_Status__c',
@@ -26,9 +28,10 @@ public with sharing class M07Catalog {
         M07Api.require(OBJECTS.containsKey(module),'Unknown entity');
         Id pid=p.Id;
         String sql='SELECT Id,'+FIELDS.get(module)+(module=='tasks'?',CreatedDate':'')+' FROM '+OBJECTS.get(module)+' WHERE '+(module=='profile'?'Id':'Profile__c')+' = :pid';
+        if(module=='plans')sql+=' AND Type__c = \'Plan\'';
         if(module=='tasks')sql+=' AND Type__c IN (\'Task\',\'Long Term Task\')';
         if(module=='actions')sql+=' AND Type__c IN (\'Goal\',\'Problem\',\'Learning Implementation\')';
-        if(module=='config')sql+=' AND Type__c NOT IN (\'Task\',\'Long Term Task\',\'Goal\',\'Problem\',\'Learning Implementation\')';
+        if(module=='config')sql+=' AND Type__c NOT IN (\'Task\',\'Long Term Task\',\'Goal\',\'Problem\',\'Learning Implementation\',\'Plan\')';
         if(module=='skills')sql+=' AND Type__c = \'Skill\'';
         if(k!=null)sql+=' AND External_Key__c = :k';
         if(afterKey!=null)sql+=' AND External_Key__c > :afterKey';
@@ -81,18 +84,19 @@ public with sharing class M07Catalog {
             return page(p,module,M07Api.param('after'),25);
         }
         if(method=='DELETE'){
-            M07Api.require(k!=null && new Set<String>{'tasks','actions','knowledge'}.contains(module),'Deletion not supported');
+            M07Api.require(k!=null && new Set<String>{'tasks','actions','knowledge','plans'}.contains(module),'Deletion not supported');
             Database.delete(find(p,module,k),AccessLevel.USER_MODE);
             return new Map<String,Object>{'deleted'=>k};
         }
         Boolean createRow=method=='POST';
         M07Api.require(EDITS.containsKey(module) && (createRow || method=='PATCH'),'Unsupported method');
-        M07Api.require(!createRow || (k==null && new Set<String>{'tasks','actions','skills','knowledge','phases'}.contains(module)),'Creation not supported');
+        M07Api.require(!createRow || (k==null && new Set<String>{'tasks','actions','skills','knowledge','phases','plans'}.contains(module)),'Creation not supported');
         M07Api.require(createRow || k!=null || module=='profile','Key required');
         Map<String,Object> input=M07Api.body();
         SObject row=createRow?Schema.getGlobalDescribe().get(OBJECTS.get(module)).newSObject():find(p,module,module=='profile'?p.External_Key__c:k);
         if(createRow){
             row.put('Profile__c',p.Id);row.put('External_Key__c',M07Api.newKey(p,module));
+            if(module=='plans'){row.put('Type__c','Plan');row.put('Active__c',true);}
             if(module=='tasks'){row.put('Type__c','Task');row.put('Status__c','Open');row.put('Priority__c','P2');}
             if(module=='skills'){row.put('Type__c','Skill');row.put('Skill_Status__c','Active');row.put('Category__c','CAREER');row.put('Input_Type__c','Minutes');row.put('Active__c',true);}
             if(module=='knowledge'){row.put('Type__c','Learning');row.put('Active__c',true);}
@@ -103,6 +107,7 @@ public with sharing class M07Catalog {
         else {
             SObject change=Schema.getGlobalDescribe().get(OBJECTS.get(module)).newSObject(row.Id);
             for(String f:input.keySet())if(f!='parentKey')change.put(f,row.get(f));
+            if(module=='plans')change.put('Settings_JSON__c',null);
             Database.update(change,AccessLevel.USER_MODE);
         }
         return view(find(p,module,(String)row.get('External_Key__c')),module);
@@ -130,6 +135,7 @@ public with sharing class M07Catalog {
             M07Api.require(allowed.contains(f),'Unsupported field '+f);
             assign(row,f,input.get(f));
         }
+        if(module=='plans')M07Api.require(!String.isBlank((String)row.get('Name')) && row.get('Due_Date__c')!=null && (Date)row.get('Due_Date__c')>Date.today(),'Plan name and a future date required');
         if(module=='actions')M07Api.require(new Set<String>{'Goal','Problem','Learning Implementation'}.contains((String)row.get('Type__c')),'Invalid action type');
         if(module=='tasks')M07Api.require(row.get('Status__c')!='Completed' && new Set<String>{'Task','Long Term Task'}.contains((String)row.get('Type__c')),'Invalid task type');
         if(module=='tasks' || module=='knowledge'){
