@@ -2,7 +2,7 @@
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types><members>M07PlansApi</members><members>M07NotificationsApi</members><members>M07LogoutApi</members><members>M07ReminderJob</members><members>M07ReminderSchedule</members><members>M07Notify</members><members>M07NotificationTest</members><members>M07Catalog</members><members>M07Activity</members><name>ApexClass</name></types>
     <types><members>Mark07_Action__c.Type__c</members><members>Mark07_Profile__c.Push_Token__c</members><members>Mark07_Profile__c.Push_Last_Slot__c</members><name>CustomField</name></types>
-    <types><members>Mark07_Action__c.Plan</members><name>RecordType</name></types>
+    <types><members>Mark07_Action__c.Plan</members><members>Mark07_Action__c.Notification</members><name>RecordType</name></types>
     <types><members>MARK_07_Integration_Access</members><members>MARK_07_Admin_Maintenance</members><name>PermissionSet</name></types>
     <types><members>M07_Telegram_Chat</members><members>M07_Firebase_Project</members><members>M07_Google_Service_Account</members><members>M07_Notification_Owner</members><name>CustomLabel</name></types>
     <version>64.0</version>

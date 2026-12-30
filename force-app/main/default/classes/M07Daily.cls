@@ -36,7 +36,7 @@ public with sharing class M07Daily {
     }
     public static M07Engine.Context context(Mark07_Profile__c p){
         Id pid=p.Id;
-        List<Mark07_Action__c> cfg=[SELECT External_Key__c,Type__c,Active__c,Skill_Status__c,Category__c,Settings_JSON__c FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c NOT IN ('Task','Long Term Task','Goal','Problem','Learning Implementation') WITH USER_MODE LIMIT 501];
+        List<Mark07_Action__c> cfg=[SELECT External_Key__c,Type__c,Active__c,Skill_Status__c,Category__c,Settings_JSON__c FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c NOT IN ('Task','Long Term Task','Goal','Problem','Learning Implementation','Plan','Notification') WITH USER_MODE LIMIT 501];
         M07Api.require(cfg.size()<=500,'Configuration capacity exceeded');
         return M07Engine.load(p.External_Key__c,cfg);
     }

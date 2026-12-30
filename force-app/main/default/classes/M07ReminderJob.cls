@@ -26,6 +26,7 @@ public with sharing class M07ReminderJob implements Queueable,Database.AllowsCal
         Mark07_Profile__c p=[SELECT Id,Push_Token__c,Push_Last_Slot__c FROM Mark07_Profile__c WHERE Id=:pid];
         Date today=now.date();
         Integer hour=now.hour();
+        if(hour<9||hour>21)return;
         // The log uses calendar dates (including 00 and 03). Midnight ends yesterday's 21 slot.
         Integer endHour=(hour/3)*3;
         Integer startHour=Math.mod(endHour+21,24);
@@ -51,11 +52,12 @@ public with sharing class M07ReminderJob implements Queueable,Database.AllowsCal
                 if(state==null)continue;
             }
             Boolean tg=state.get('telegram')==true, push=state.get('push')==true;
+            Boolean notified=state.get('notified')==true;
             String msg=row.Name+' · '+String.valueOf(row.Due_Date__c);
             if(!tg)tg=M07Notify.telegram('MARK 07 plan: '+msg);
             if(!push)push=M07Notify.push(p.Push_Token__c,'Upcoming plan',msg,'/plans','plan-'+row.Id);
             if(tg&&push)complete.add(row.Id);
-            changes.put(row.Id,new Mark07_Action__c(Id=row.Id,Settings_JSON__c=JSON.serialize(new Map<String,Object>{'telegram'=>tg,'push'=>push})));
+            changes.put(row.Id,new Mark07_Action__c(Id=row.Id,Settings_JSON__c=JSON.serialize(new Map<String,Object>{'telegram'=>tg,'push'=>push,'notified'=>notified})));
         }
         // All callouts precede DML. Recheck rows under lock: do not delete a concurrently edited plan.
         Mark07_Profile__c latest=[SELECT Id,Push_Token__c FROM Mark07_Profile__c WHERE Id=:pid FOR UPDATE];
@@ -63,22 +65,24 @@ public with sharing class M07ReminderJob implements Queueable,Database.AllowsCal
         if(changes.isEmpty())return;
         Map<Id,Mark07_Action__c> original=new Map<Id,Mark07_Action__c>(plans);
         Set<Id> ids=changes.keySet();
-        List<Mark07_Action__c> updates=new List<Mark07_Action__c>(),removals=new List<Mark07_Action__c>();
+        List<Mark07_Action__c> updates=new List<Mark07_Action__c>(),removals=new List<Mark07_Action__c>(),notices=new List<Mark07_Action__c>();
         for(Mark07_Action__c row:[SELECT Id,Name,Due_Date__c,Settings_JSON__c,LastModifiedDate FROM Mark07_Action__c WHERE Id IN :ids AND Profile__c=:pid AND Type__c='Plan' FOR UPDATE]){
             Mark07_Action__c before=original.get(row.Id);
             if(row.LastModifiedDate!=before.LastModifiedDate||row.Name!=before.Name||row.Due_Date__c!=before.Due_Date__c||row.Settings_JSON__c!=before.Settings_JSON__c)continue;
+            Map<String,Object> state=(Map<String,Object>)JSON.deserializeUntyped(changes.get(row.Id).Settings_JSON__c);
+            if(state.get('notified')!=true){
+                notices.add(new Mark07_Action__c(Profile__c=pid,Type__c='Notification',Name=row.Name,
+                    Due_Date__c=row.Due_Date__c,Active__c=true,External_Key__c='notice-'+row.Id+'-'+row.LastModifiedDate.getTime()));
+                state.put('notified',true);
+            }
+            String nextState=JSON.serialize(state);
+            if(row.Settings_JSON__c!=nextState)updates.add(new Mark07_Action__c(Id=row.Id,Settings_JSON__c=nextState));
             if(complete.contains(row.Id))removals.add(row);
-            else if(row.Settings_JSON__c!=changes.get(row.Id).Settings_JSON__c)updates.add(changes.get(row.Id));
         }
-        if(!updates.isEmpty())Database.update(updates,false);
-        // Store accepted state before deleting so a failed deletion does not resend.
-        if(!removals.isEmpty()){
-            List<Mark07_Action__c> accepted=new List<Mark07_Action__c>();
-            for(Mark07_Action__c row:removals){row.Settings_JSON__c=changes.get(row.Id).Settings_JSON__c;accepted.add(row);}
-            List<Database.SaveResult> results=Database.update(accepted,false);
-            List<Mark07_Action__c> ready=new List<Mark07_Action__c>();
-            for(Integer i=0;i<results.size();i++)if(results[i].isSuccess())ready.add(accepted[i]);
-            if(!ready.isEmpty())Database.delete(ready,false);
-        }
+        // Notice and delivery marker commit together. Read/delete is independent of external retries.
+        if(!notices.isEmpty())insert notices;
+        if(!updates.isEmpty())update updates;
+        // If cleanup fails, accepted flags are retained and the next run does not resend.
+        if(!removals.isEmpty())Database.delete(removals,false);
     }
 }

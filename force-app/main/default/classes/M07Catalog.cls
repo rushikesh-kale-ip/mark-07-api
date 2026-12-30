@@ -31,7 +31,7 @@ public with sharing class M07Catalog {
         if(module=='plans')sql+=' AND Type__c = \'Plan\'';
         if(module=='tasks')sql+=' AND Type__c IN (\'Task\',\'Long Term Task\')';
         if(module=='actions')sql+=' AND Type__c IN (\'Goal\',\'Problem\',\'Learning Implementation\')';
-        if(module=='config')sql+=' AND Type__c NOT IN (\'Task\',\'Long Term Task\',\'Goal\',\'Problem\',\'Learning Implementation\',\'Plan\')';
+        if(module=='config')sql+=' AND Type__c NOT IN (\'Task\',\'Long Term Task\',\'Goal\',\'Problem\',\'Learning Implementation\',\'Plan\',\'Notification\')';
         if(module=='skills')sql+=' AND Type__c = \'Skill\'';
         if(k!=null)sql+=' AND External_Key__c = :k';
         if(afterKey!=null)sql+=' AND External_Key__c > :afterKey';

@@ -4,6 +4,21 @@ global with sharing class M07LogoutApi {
         RestContext.response.addHeader('Cache-Control','no-store');
         Boolean revoked=false;
         try{
+            // Delete only this authenticated session, never all of the user's sessions.
+            if(!Test.isRunningTest()){
+                Id actor=UserInfo.getUserId();
+                Map<String,String> session=Auth.SessionManagement.getCurrentSession();
+                Id currentId=(Id)session.get('SessionId');
+                List<AuthSession> sessions=[SELECT Id FROM AuthSession WHERE UsersId=:actor AND Id=:currentId AND IsCurrent=true LIMIT 1];
+                if(sessions.size()==1){
+                    delete sessions;
+                    revoked=true;
+                }
+            }
+        }catch(Exception e){revoked=false;}
+        // Some OAuth sessions do not expose an AuthSession Id to Apex. Preserve the
+        // OAuth revocation fallback (requires org-domain callout access if used).
+        if(!revoked && !Test.isRunningTest())try{
             String token=RestContext.request.headers.get('Authorization');
             if(token!=null && token.toLowerCase().startsWith('bearer '))token=token.substring(7);
             else token=UserInfo.getSessionId();
@@ -16,6 +31,7 @@ global with sharing class M07LogoutApi {
                 revoked=new Http().send(req).getStatusCode()==200;
             }
         }catch(Exception e){revoked=false;}
+        // Client independently verifies the old bearer is rejected.
         M07Api.send(200,new Map<String,Object>{'ok'=>true,'data'=>new Map<String,Object>{'revoked'=>revoked}});
     }
 }
