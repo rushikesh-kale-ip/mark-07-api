@@ -65,6 +65,7 @@ public with sharing class M07V2Store {
         Decimal rev=M07V2Inputs.numberValue(request.get('expectedRevision'));
         M07Api.require(rev>=0&&rev<=2147483646&&rev.setScale(0)==rev,'Invalid expectedRevision');
         Map<String,Object> values=M07V2Inputs.clean(sec,M07V2Inputs.objectMap(request.get('values')));
+        if(sec=='timeLog')M07Api.require(Mark07_Daily__c.Time_Log__c.getDescribe().isAccessible() && Mark07_Daily__c.Time_Log__c.getDescribe().isUpdateable(),'Time log field permission required');
         Mark07_History__c old=findDay(p,dt,false);
         String hashValue=EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256',Blob.valueOf(JSON.serialize(request))));
         if(old!=null&&old.Last_Request_Id__c==req){
@@ -77,15 +78,20 @@ public with sharing class M07V2Store {
         inputs.put(sec,values);
         return persist(p,dt,old,inputs,old==null?new List<Object>():listJson(old.Tasks_JSON__c),req,hashValue);
     }
-    public static Object completeTask(Mark07_Profile__c p,String k){
+    public static Object completeTask(Mark07_Profile__c p,String k){return finishTask(p,k,true);}
+    public static Object deleteTask(Mark07_Profile__c p,String k){return finishTask(p,k,false);}
+    private static Object finishTask(Mark07_Profile__c p,String k,Boolean completed){
         Date dt=Date.today();
         Mark07_History__c old=findDay(p,dt,false);
         List<Object> done=old==null?new List<Object>():listJson(old.Tasks_JSON__c);
-        for(Object item:done)if(M07V2Inputs.objectMap(item).get('key')==k)return readDay(p,dt,false);
+        for(Object item:done)if(M07V2Inputs.objectMap(item).get('key')==k){
+            M07Api.require(M07V2Inputs.objectMap(item).get('completed')==completed,'Task already removed');
+            return readDay(p,dt,false);
+        }
         start(p,dt);
         SObject taskRow=M07Catalog.find(p,'tasks',k);
         done.add(new Map<String,Object>{'key'=>k,'name'=>taskRow.get('Name'),'priority'=>taskRow.get('Priority__c'),
-            'obstacle'=>taskRow.get('Obstacle__c'),'task'=>M07Catalog.view(taskRow,'tasks'),'completed'=>true,'completedAt'=>System.now()});
+            'obstacle'=>taskRow.get('Obstacle__c'),'task'=>M07Catalog.view(taskRow,'tasks'),'completed'=>completed,'deleted'=>!completed,'completedAt'=>completed?System.now():null,'deletedAt'=>completed?null:System.now()});
         Map<String,Object> inputs=old==null?new Map<String,Object>():mapJson(old.Inputs_JSON__c);
         Object response=persist(p,dt,old,inputs,done,null,null);
         Database.delete(taskRow,AccessLevel.USER_MODE);
@@ -99,6 +105,7 @@ public with sharing class M07V2Store {
         M07Api.require(workRows.isEmpty()||workRows[0].V2_Revision__c!=null,'Legacy Daily record is protected');
         Mark07_Daily__c working=workRows.isEmpty()?new Mark07_Daily__c(Profile__c=pid,Record_Date__c=dt,External_Key__c=M07Api.key(p,'day-'+String.valueOf(dt))):new Mark07_Daily__c(Id=workRows[0].Id);
         working.V2_Inputs_JSON__c=pack(inputs,32768);
+        if(inputs.containsKey('timeLog'))working.Time_Log__c=(String)M07V2Inputs.section(inputs,'timeLog').get('text');
         working.V2_Revision__c=revision(old)+1;
         pendingProfile=p;pendingOld=old;pendingTasks=tasks;pendingRequest=req;pendingHash=hashValue;
         try{upsert working;}finally{
@@ -129,6 +136,15 @@ public with sharing class M07V2Store {
                     start(p,dt);
                     M07Api.require(priorDay==null||priorDay.V2_Revision__c==revision(old),'Reload this day');
                     for(String sectionKey:new List<String>(inputs.keySet()))inputs.put(sectionKey,M07V2Inputs.clean(sectionKey,M07V2Inputs.objectMap(inputs.get(sectionKey))));
+                    // Direct updates to the textarea or the JSON converge on the same snapshot.
+                    if((priorDay==null && working.Time_Log__c!=null) || (priorDay!=null && !sameValue(working.Time_Log__c,priorDay.Time_Log__c))){
+                        String logText=working.Time_Log__c==null?'':working.Time_Log__c;
+                        inputs.put('timeLog',M07V2Inputs.clean('timeLog',new Map<String,Object>{'text'=>logText}));
+                    }else if(inputs.containsKey('timeLog')){
+                        working.Time_Log__c=(String)M07V2Inputs.section(inputs,'timeLog').get('text');
+                    }else if(working.Time_Log__c!=null){
+                        inputs.put('timeLog',M07V2Inputs.clean('timeLog',new Map<String,Object>{'text'=>working.Time_Log__c}));
+                    }
                     working.V2_Inputs_JSON__c=pack(inputs,32768);
                 }
                 working.V2_Revision__c=revision(old)+1;
@@ -176,7 +192,9 @@ public with sharing class M07V2Store {
     }
     private static void snapshot(Mark07_Profile__c p,Date dt,Mark07_History__c old,Map<String,Object> priorInputs,Map<String,Object> inputs,List<Object> tasks,String req,String hashValue,String storedInputs){
         M07V2Engine.Result prior=old==null?null:resultOf(old);
-        M07V2Engine.Result current=M07V2Engine.calculate(inputs,tasks.size());
+        Integer completedCount=0;
+        for(Object task:tasks)if(M07V2Inputs.objectMap(task).get('completed')==true)completedCount++;
+        M07V2Engine.Result current=M07V2Engine.calculate(inputs,completedCount);
         String label=skillLabel(p,inputs,priorInputs,prior);
         current.series.put('skillLabel',label);
         Integer oldXP=old==null?0:M07Api.num(old.Daily_XP__c);

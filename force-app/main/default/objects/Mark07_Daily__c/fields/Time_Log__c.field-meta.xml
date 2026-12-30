@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Time_Log__c</fullName>
+    <description>Eight daily three-hour journal blocks. Mirrored into the V2 history snapshot by the Daily trigger.</description>
+    <label>Daily Time Log</label>
+    <length>8192</length>
+    <type>LongTextArea</type>
+    <visibleLines>8</visibleLines>
+</CustomField>

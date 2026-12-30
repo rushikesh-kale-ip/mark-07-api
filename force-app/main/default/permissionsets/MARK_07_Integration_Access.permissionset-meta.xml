@@ -354,6 +354,11 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>true</editable>
+        <field>Mark07_Daily__c.Time_Log__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>false</editable>
         <field>Mark07_Daily__c.V2_Inputs_JSON__c</field>
         <readable>true</readable>

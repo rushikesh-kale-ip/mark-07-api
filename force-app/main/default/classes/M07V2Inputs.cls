@@ -30,6 +30,13 @@ public with sharing class M07V2Inputs {
         Decimal n=readNumber(values.get(parent));return n==3||n==5;
     }
     public static Map<String,Object> clean(String sectionKey,Map<String,Object> raw){
+        // Independent non-scoring journal section. Do not add it to the six-form score dictionary.
+        if(sectionKey=='timeLog'){
+            M07Api.require(raw.keySet()==new Set<String>{'text'} && raw.get('text') instanceof String,'Expected time log text');
+            String valueText=(String)raw.get('text');
+            validateTimeLog(valueText);
+            return new Map<String,Object>{'text'=>valueText};
+        }
         Map<String,Object> schema=dictionary();
         M07Api.require(schema.containsKey(sectionKey),'Unknown section');
         Map<String,Object> defs=objectMap(schema.get(sectionKey));
@@ -78,6 +85,24 @@ public with sharing class M07V2Inputs {
         if(sectionKey=='health' && readNumber(out.get('sleepQuality'))!=1 && out.containsKey('bedtime') && out.get('bedtime')==out.get('wakeTime'))
             M07Api.require(false,'Bedtime and wake-up time cannot be equal unless no sleep is reported');
         return out;
+    }
+    public static void validateTimeLog(String valueText){
+        if(valueText==null||valueText.length()==0)return;
+        M07Api.require(valueText.length()<=8192,'Time log exceeds 8192 characters');
+        List<String> hours=new List<String>{'06','09','12','15','18','21','00','03','06'};
+        Integer offset=0,previous=-1;
+        while(offset<valueText.length()){
+            M07Api.require(valueText.length()>=offset+6 && valueText.substring(offset,offset+2)=='&&' && valueText.substring(offset+4,offset+6)=='&&','Invalid time block start');
+            String startHour=valueText.substring(offset+2,offset+4);
+            Integer slot=hours.indexOf(startHour);
+            M07Api.require(slot>=0 && slot<8 && slot>previous,'Time blocks must be unique and ordered');
+            String endMarker='&&'+hours[slot+1]+'&&';
+            Integer endAt=valueText.indexOf(endMarker,offset+6);
+            M07Api.require(endAt>=offset+6,'Missing time block end');
+            String note=valueText.substring(offset+6,endAt);
+            M07Api.require(!String.isBlank(note) && note.length()<=1000 && !Pattern.compile('&&[0-9]{2}&&').matcher(note).find(),'Invalid time block note (maximum 1000 characters)');
+            offset=endAt+6;previous=slot;
+        }
     }
     // Required slots for a finalized section and the coverage denominator.
     public static Boolean needs(String sectionKey,String k,Map<String,Object> def,Map<String,Object> values){

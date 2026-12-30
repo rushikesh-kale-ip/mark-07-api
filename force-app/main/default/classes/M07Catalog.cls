@@ -4,7 +4,7 @@ public with sharing class M07Catalog {
         'phases'=>'Mark07_Phase__c','profile'=>'Mark07_Profile__c',
         'daily'=>'Mark07_Daily__c'};
     public static final Map<String,String> FIELDS=new Map<String,String>{
-        'actions'=>'Name,External_Key__c,Type__c,Details__c,Due_Date__c,Obstacle__c,Priority__c,Skill_Key__c,Status__c',
+        'actions'=>'Name,External_Key__c,Type__c,Details__c,Due_Date__c,Obstacle__c,Priority__c,Skill_Key__c,Status__c,Active__c',
         'tasks'=>'Name,Type__c,External_Key__c,Details__c,Due_Date__c,Obstacle__c,Priority__c,Skill_Key__c,Status__c',
         'skills'=>'Name,External_Key__c,Active__c,Category__c,Display_Order__c,Input_Type__c,Settings_JSON__c,Skill_Status__c,Type__c',
         'config'=>'Name,External_Key__c,Active__c,Category__c,Display_Order__c,Input_Type__c,Settings_JSON__c,Skill_Status__c,Type__c',
@@ -15,7 +15,7 @@ public with sharing class M07Catalog {
         'progress'=>'Name,External_Key__c,Scope__c,Subject_Key__c,Total_XP__c,Practice_Minutes__c,Level__c,Mastery__c,Last_Practiced__c',
         'rewards'=>'Name,External_Key__c,Rule_Key__c,Reward_XP__c,Unlocked_At__c,Evidence_JSON__c'};
     private static final Map<String,String> EDITS=new Map<String,String>{
-        'actions'=>'Name,Type__c,Details__c,Due_Date__c,Status__c',
+        'actions'=>'Name,Type__c,Details__c,Due_Date__c,Status__c,Active__c',
         'tasks'=>'Name,Type__c,Details__c,Due_Date__c,Obstacle__c,Priority__c,Skill_Key__c,Status__c',
         'skills'=>'Name,Active__c,Category__c,Display_Order__c,Settings_JSON__c,Skill_Status__c',
         'config'=>'Name,Active__c,Display_Order__c,Settings_JSON__c',
@@ -25,7 +25,7 @@ public with sharing class M07Catalog {
     public static List<SObject> rows(Mark07_Profile__c p,String module,String k,String afterKey,Integer maxRows){
         M07Api.require(OBJECTS.containsKey(module),'Unknown entity');
         Id pid=p.Id;
-        String sql='SELECT Id,'+FIELDS.get(module)+' FROM '+OBJECTS.get(module)+' WHERE '+(module=='profile'?'Id':'Profile__c')+' = :pid';
+        String sql='SELECT Id,'+FIELDS.get(module)+(module=='tasks'?',CreatedDate':'')+' FROM '+OBJECTS.get(module)+' WHERE '+(module=='profile'?'Id':'Profile__c')+' = :pid';
         if(module=='tasks')sql+=' AND Type__c IN (\'Task\',\'Long Term Task\')';
         if(module=='actions')sql+=' AND Type__c IN (\'Goal\',\'Problem\',\'Learning Implementation\')';
         if(module=='config')sql+=' AND Type__c NOT IN (\'Task\',\'Long Term Task\',\'Goal\',\'Problem\',\'Learning Implementation\')';
@@ -49,6 +49,7 @@ public with sharing class M07Catalog {
                 data.put(rel=='Parent_Phase__r'?'parentKey':'phaseKey',parent==null?null:parent.get('External_Key__c'));
             }else data.put(f,row.get(f));
         }
+        if(module=='tasks' && row.getPopulatedFieldsAsMap().containsKey('CreatedDate'))data.put('CreatedDate',row.get('CreatedDate'));
         data.put('key',row.get('External_Key__c'));
         if(data.containsKey('Name'))data.put('name',data.get('Name'));
         return data;

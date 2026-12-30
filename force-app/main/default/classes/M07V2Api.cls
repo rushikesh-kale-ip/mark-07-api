@@ -17,9 +17,10 @@ global with sharing class M07V2Api {
             Object data;
             if(method=='PUT'&&uri=='daily')data=M07V2Store.save(p,M07V2Inputs.objectMap(M07Api.body()));
             else if(method=='PUT'&&uri=='profile')data=M07V2Store.settings(p,M07V2Inputs.objectMap(M07Api.body()));
-            else if(method=='POST'&&uri.startsWith('tasks/')&&uri.endsWith('/complete')){
+            else if(method=='POST'&&uri.startsWith('tasks/')&&(uri.endsWith('/complete')||uri.endsWith('/delete'))){
                 List<String> parts=uri.split('/');M07Api.require(parts.size()==3,'Invalid task path');
-                data=M07V2Store.completeTask(p,EncodingUtil.urlDecode(parts[1],'UTF-8'));
+                String taskKey=EncodingUtil.urlDecode(parts[1],'UTF-8');
+                data=parts[2]=='complete'?M07V2Store.completeTask(p,taskKey):M07V2Store.deleteTask(p,taskKey);
             }else if(method=='GET'){
                 if(uri=='daily'||(uri=='history'&&!String.isBlank(M07Api.param('date')))){
                     Date dt=dateParam('date',today);M07Api.require(dt<=today,'Future date');
@@ -39,7 +40,7 @@ global with sharing class M07V2Api {
                     data=M07V2Store.periodOverview(p,Integer.valueOf(period));
                 }else if(uri=='dashboard'||uri=='rewards')data=M07V2Store.overview(p,uri=='rewards');
                 else if(uri=='profile')data=M07V2Store.settingsView(p);
-                else if(uri=='schema')data=new Map<String,Object>{'ruleId'=>M07V2Engine.VERSION,'fields'=>M07V2Inputs.dictionary()};
+                else if(uri=='schema')data=new Map<String,Object>{'ruleId'=>M07V2Engine.VERSION,'fields'=>M07V2Inputs.dictionary(),'timeLog'=>new Map<String,Object>{'maxLength'=>8192,'blockMaxLength'=>1000,'startHours'=>new List<String>{'06','09','12','15','18','21','00','03'}}};
                 else M07Api.require(false,'Unknown route');
             }else M07Api.require(false,'Unsupported route or method');
             if(sp!=null){Database.releaseSavepoint(sp);sp=null;}

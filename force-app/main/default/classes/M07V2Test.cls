@@ -127,4 +127,34 @@ private class M07V2Test {
         System.assertEquals(0,((Map<String,Object>)summary.get('badges')).size());
         Test.stopTest();
     }
+    @IsTest static void timeLogAndDeletedTask(){
+        Date dt=Date.today();
+        String note='&&06&&Morning work&&09&&';
+        Map<String,Object> body=request(dt,'timeLog',new Map<String,Object>{'text'=>note},0,'time-log');
+        Test.startTest();
+        Map<String,Object> saved=callApi('daily','PUT',body,null,200);
+        System.assertEquals(note,[SELECT Time_Log__c FROM Mark07_Daily__c LIMIT 1].Time_Log__c);
+        System.assertEquals(0,[SELECT Total_XP__c FROM Mark07_Profile__c LIMIT 1].Total_XP__c);
+        callApi('daily','PUT',request(dt,'timeLog',new Map<String,Object>{'text'=>'&&06&&Bad&&12&&'},1,'bad-log'),null,400);
+        callApi('tasks/v2-test-task/delete','POST',null,null,200);
+        Test.stopTest();
+        delete [SELECT Id FROM Mark07_Daily__c];
+        Map<String,Object> history=callApi('history','GET',null,new Map<String,String>{'date'=>String.valueOf(dt)},200);
+        System.assertEquals(note,M07V2Inputs.section(M07V2Inputs.objectMap(history.get('inputs')),'timeLog').get('text'));
+        System.assertEquals(true,M07V2Inputs.objectMap(((List<Object>)history.get('completedTasks'))[0]).get('deleted'));
+        System.assertEquals(0,[SELECT Total_XP__c FROM Mark07_Profile__c LIMIT 1].Total_XP__c);
+    }
+    @IsTest static void timeLogDirectEditAndArchive(){
+        Date dt=Date.today();
+        Test.startTest();
+        callApi('daily','PUT',request(dt,'timeLog',new Map<String,Object>{'text'=>'&&06&&First&&09&&'},0,'log-direct'),null,200);
+        Mark07_Daily__c day=[SELECT Id,Time_Log__c FROM Mark07_Daily__c LIMIT 1];
+        day.Time_Log__c='&&06&&Updated&&09&&';
+        update day;
+        Mark07_History__c snapshot=Database.query('SELECT '+M07Archive.FIELDS+' FROM Mark07_History__c LIMIT 1');
+        Mark07_Archive__b encoded=M07Archive.encode(snapshot);
+        System.assert(encoded.Inputs__c.contains('Updated'));
+        System.assertEquals(2,snapshot.Revision__c);
+        Test.stopTest();
+    }
 }
