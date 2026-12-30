@@ -8,6 +8,7 @@ public with sharing class M07Storage implements Schedulable {
         Id pid=M07Api.profile(false).Id;
         Date cutoff=Date.today().addDays(-30),dailyCutoff=Date.today().addDays(-7);
         Map<String,Object> info=new Map<String,Object>{
+            'dailyCutoff'=>dailyCutoff,'historyCutoff'=>cutoff,'archiveBatch'=>BATCH_SIZE,'dailyBatch'=>25,
             'daily'=>[SELECT COUNT() FROM Mark07_Daily__c WHERE Profile__c=:pid],
             'history'=>[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid],
             'eligible'=>[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c<=:cutoff],
@@ -15,6 +16,22 @@ public with sharing class M07Storage implements Schedulable {
         for(System.OrgLimit lim:System.OrgLimits.getAll()){
             if(lim.getName()=='DataStorageMB'){info.put('used',lim.getValue());info.put('capacity',lim.getLimit());}
         }
+        return info;
+    }
+    // Dashboard-only request. Keep Big Object reads outside normal DML and
+    // report schedule information separately from archive verification.
+    @AuraEnabled public static Map<String,Object> archiveStatus(){
+        Id pid=M07Api.profile(false).Id;
+        Map<String,Object> info=M07Archive.countDays(pid);
+        String jobName='MARK07 archive '+UserInfo.getUserId();
+        try{
+            List<CronTrigger> jobs=[SELECT State,NextFireTime,PreviousFireTime FROM CronTrigger WHERE CronJobDetail.Name=:jobName AND State!='DELETED' LIMIT 1];
+            info.put('scheduleState',jobs.isEmpty()?'Not found':jobs[0].State);
+            if(!jobs.isEmpty()){
+                info.put('nextRun',jobs[0].NextFireTime);
+                info.put('previousRun',jobs[0].PreviousFireTime);
+            }
+        }catch(Exception e){info.put('scheduleState','Unavailable');}
         return info;
     }
     @AuraEnabled public static Integer archive(){

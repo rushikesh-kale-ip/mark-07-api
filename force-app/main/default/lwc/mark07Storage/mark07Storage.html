@@ -1,21 +1,82 @@
 <template>
- <lightning-card title="MARK 07 storage" icon-name="standard:database">
-  <div class="slds-p-horizontal_medium">
-   <template lwc:if={busy}><lightning-spinner alternative-text="Checking storage" size="small"></lightning-spinner></template>
-   <p>{usage}</p>
-   <p>Daily records — {data.daily} total, {data.dailyEligible} at least 7 days old</p>
-   <p>History — {data.history} total, {data.eligible} at least 30 days old</p>
-   <p class="slds-m-vertical_small">Archive and verify up to five days at a time. Daily cleanup checks up to 25 records. History cleanup checks the archive again.</p>
-   <div class="slds-grid slds-wrap slds-gutters_x-small">
-    <lightning-button label="Refresh" onclick={refresh} disabled={busy}></lightning-button>
-    <lightning-button label="Archive oldest five" variant="brand" onclick={archive} disabled={busy}></lightning-button>
-    <lightning-button label="Clean Daily" onclick={daily} disabled={busy}></lightning-button>
-    <lightning-button label="Verify archive" onclick={verify} disabled={busy}></lightning-button>
-    <lightning-button label="Delete verified History" variant="destructive-text" onclick={history} disabled={locked}></lightning-button>
-   </div>
-   <lightning-input type="date" label="Restore one archived day" onchange={choose}></lightning-input>
-   <lightning-button label="Restore to History" onclick={restore} disabled={busy}></lightning-button>
-   <p role="status" class="slds-m-top_small">{message}</p>
-  </div>
- </lightning-card>
+    <lightning-card title="MARK 07 · Storage management" icon-name="standard:database">
+        <div class="workspace">
+            <div class="toolbar">
+                <template lwc:if={lastRefresh}>
+                    <span class="muted">Updated <lightning-formatted-date-time value={lastRefresh} hour="2-digit" minute="2-digit" hour12></lightning-formatted-date-time></span>
+                </template>
+                <lightning-button label="Refresh" icon-name="utility:refresh" onclick={refresh} disabled={busy}></lightning-button>
+            </div>
+            <template lwc:if={busy}>
+                <div class="busy-state" role="status"><lightning-spinner alternative-text="Working on storage" size="small"></lightning-spinner><span>Working…</span></div>
+            </template>
+            <template lwc:if={readError}>
+                <p class="feedback feedback-error" role="alert">Live status unavailable: {readError}</p>
+            </template>
+            <template lwc:if={message}>
+                <p class={feedbackClass} role="status">{message}</p>
+            </template>
+            <section class="storage-usage">
+                <div class="metric-header"><h2>Org data storage</h2><strong class={usageClass}>{usageLabel}</strong></div>
+                <template lwc:if={usageAvailable}>
+                    <lightning-progress-bar value={progressValue} size="large"></lightning-progress-bar>
+                </template>
+                <p class="muted">Org-wide regular data storage. Big Object capacity is separate.</p>
+            </section>
+            <div class="metrics">
+                <section class="metric metric-daily">
+                    <lightning-icon icon-name="utility:dayview" size="small"></lightning-icon>
+                    <h2>Daily records</h2>
+                    <strong>{dailyTotal}</strong>
+                    <p>{dailyEligible} age-eligible · 7 days</p>
+                </section>
+                <section class="metric metric-history">
+                    <lightning-icon icon-name="utility:clock" size="small"></lightning-icon>
+                    <h2>History records</h2>
+                    <strong>{historyTotal}</strong>
+                    <p>{historyEligible} age-eligible · 30 days</p>
+                </section>
+                <section class="metric metric-archive">
+                    <lightning-icon icon-name="standard:database" size="small"></lightning-icon>
+                    <h2>Archived days</h2>
+                    <strong>{archivedTotal}</strong>
+                    <p>Profile-specific Big Object copies</p>
+                </section>
+            </div>
+            <template lwc:if={archiveError}>
+                <p class="feedback feedback-error" role="alert">Archive count unavailable: {archiveError}</p>
+            </template>
+            <section class="section">
+                <div class="metric-header">
+                    <h2>Archive schedule</h2>
+                    <span class="pill">{scheduleState}</span>
+                </div>
+                <template lwc:if={archiveData.nextRun}>
+                    <p>Next run: <lightning-formatted-date-time value={archiveData.nextRun} year="numeric" month="short" day="2-digit" hour="2-digit" minute="2-digit" hour12></lightning-formatted-date-time></p>
+                </template>
+                <template lwc:if={archiveData.previousRun}>
+                    <p>Previous run: <lightning-formatted-date-time value={archiveData.previousRun} year="numeric" month="short" day="2-digit" hour="2-digit" minute="2-digit" hour12></lightning-formatted-date-time></p>
+                </template>
+                <p class="muted">The scheduled job copies eligible History only. It does not delete data. This checks the standard MARK 07 job name. A scheduled run is not proof of successful backup.</p>
+            </section>
+            <section class="section">
+                <div class="metric-header"><h2>Safe cleanup</h2><span class="pill">{verifiedLabel}</span></div>
+                <div class="steps">
+                    <div class="step"><div><h3>1. Archive History</h3><p>Copy up to {archiveBatch} oldest eligible days.</p></div><lightning-button label="Archive batch" variant="brand" onclick={archive} disabled={archiveDisabled}></lightning-button></div>
+                    <div class="step"><div><h3>2. Clean Daily</h3><p>Remove up to {dailyBatch} eligible Daily records with matching History.</p></div><lightning-button label="Delete Daily" variant="destructive-text" onclick={daily} disabled={dailyDisabled}></lightning-button></div>
+                    <div class="step"><div><h3>3. Verify archive</h3><p>Compare full snapshots; matching Daily rows must already be cleaned.</p></div><lightning-button label="Verify batch" onclick={verify} disabled={archiveDisabled}></lightning-button></div>
+                    <div class="step"><div><h3>4. Clean History</h3><p>Delete only after Salesforce re-verifies the oldest batch.</p></div><lightning-button label="Delete History" variant="destructive-text" onclick={history} disabled={locked}></lightning-button></div>
+                </div>
+                <p class="muted">Archived copies can overlap live History. Counts do not add up to unique days.</p>
+            </section>
+            <section class="section">
+                <h2>Restore archived day</h2>
+                <div class="restore">
+                    <lightning-input type="date" label="Archived date" value={day} max={data.historyCutoff} onchange={choose} disabled={busy}></lightning-input>
+                    <lightning-button label="Restore to History" icon-name="utility:undo" onclick={restore} disabled={restoreDisabled}></lightning-button>
+                </div>
+                <p class="muted">Restores a copy to live History. Existing dates are not overwritten.</p>
+            </section>
+        </div>
+    </lightning-card>
 </template>

@@ -38,6 +38,22 @@ public with sharing class M07Archive {
         h.Activity_JSON__c=a.Activity__c;h.Achievements_JSON__c=a.Awards__c;h.Financial_JSON__c=a.Money__c;
         return h;
     }
+    // Read only indexed keys for the storage dashboard, never deserialize snapshot payloads.
+    // A capped result is a lower bound, not the org-wide Big Object record count.
+    public static Map<String,Object> countDays(Id pid){
+        M07Api.require(!Trigger.isExecuting && !forbidRead,'Archive reads must run outside write paths');
+        String ownerKey=String.valueOf(pid);
+        Integer cap=10001,count=0;
+        if(Test.isRunningTest()){
+            for(Mark07_Archive__b a:fake.values()){
+                if(a.Person__c==ownerKey && count<cap)count++;
+            }
+        }else{
+            List<Mark07_Archive__b> keys=Database.query('SELECT Day_Key__c FROM Mark07_Archive__b WHERE Person__c=:ownerKey LIMIT :cap');
+            count=keys.size();
+        }
+        return new Map<String,Object>{'days'=>Math.min(count,10000),'atLeast'=>count>=cap};
+    }
     public static List<Mark07_History__c> read(Id pid,Date first,Date last,Integer cap,String mode){
         M07Api.require(!Trigger.isExecuting && !forbidRead,'Archive reads must run outside write paths');
         List<Mark07_History__c> result=new List<Mark07_History__c>();

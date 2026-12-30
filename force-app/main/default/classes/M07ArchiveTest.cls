@@ -25,6 +25,28 @@ private class M07ArchiveTest {
         Map<String,Object> page=(Map<String,Object>)M07V2Store.page(p,Date.today().addDays(-59),Date.today(),null,5,null);
         System.assertEquals(Date.today().addDays(-55),page.get('nextCursor'));
     }
+    @IsTest static void storageDashboardCounts(){
+        Id pid=M07Api.profile(false).Id;
+        Mark07_History__c oldDay=makeDay(pid,30);
+        insert oldDay;
+        System.assertEquals(0,M07Storage.archiveStatus().get('days'));
+        Map<String,Object> before=M07Storage.status();
+        System.assertEquals(1,before.get('eligible'));
+        System.assertEquals(Date.today().addDays(-7),before.get('dailyCutoff'));
+        System.assertEquals(Date.today().addDays(-30),before.get('historyCutoff'));
+        System.assertEquals(1,M07Storage.archive());
+        System.assertEquals(1,M07Storage.archiveStatus().get('days'));
+        System.assertEquals(false,M07Storage.archiveStatus().get('atLeast'));
+        // Re-archiving an indexed date is not a new archived day.
+        System.assertEquals(1,M07Storage.archive());
+        System.assertEquals(1,M07Storage.archiveStatus().get('days'));
+        M07Archive.store(new List<Mark07_Archive__b>{new Mark07_Archive__b(Person__c=String.valueOf(UserInfo.getUserId()),Day_Key__c='2026-01-01')});
+        System.assertEquals(1,M07Storage.archiveStatus().get('days'),'Other profiles must not be counted');
+        System.assertEquals(1,M07Storage.verifyArchive());
+        System.assertEquals(1,M07Storage.cleanHistory());
+        System.assertEquals(0,M07Storage.status().get('history'));
+        System.assertEquals(1,M07Storage.archiveStatus().get('days'));
+    }
     @IsTest static void guardedCleanup(){
         Id pid=M07Api.profile(false).Id;
         Mark07_History__c live=makeDay(pid,30);insert live;
