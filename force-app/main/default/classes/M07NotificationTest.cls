@@ -76,6 +76,46 @@ private class M07NotificationTest {
         System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Plan']);
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_History__c]);
     }
+    @IsTest static void inboxCountAndPrivacy(){
+        Id pid=M07Api.profile(false).Id;
+        context('GET','notifications/inbox',null);
+        Integer beforeQueries=Limits.getQueries();
+        M07NotificationsApi.status();
+        System.assertEquals(200,RestContext.response.statusCode);
+        System.assertEquals(2,Limits.getQueries()-beforeQueries,'Profile and inbox only for a short page');
+        Map<String,Object> envelope=(Map<String,Object>)JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        Map<String,Object> data=(Map<String,Object>)envelope.get('data');
+        System.assertEquals(0,(Integer)data.get('count'));
+        List<Mark07_Action__c> notices=new List<Mark07_Action__c>();
+        for(Integer i=0;i<201;i++){
+            notices.add(new Mark07_Action__c(Profile__c=pid,Name='Notice '+i,
+                Type__c='Notification',External_Key__c='inbox-limit-'+i));
+        }
+        insert notices;
+        context('GET','notifications/inbox',null);
+        M07NotificationsApi.status();
+        System.assertEquals(200,RestContext.response.statusCode);
+        String jsonText=RestContext.response.responseBody.toString();
+        System.assert(!jsonText.contains('test-token'));
+        envelope=(Map<String,Object>)JSON.deserializeUntyped(jsonText);
+        data=(Map<String,Object>)envelope.get('data');
+        System.assertEquals(201,(Integer)data.get('count'));
+        System.assertEquals(200,((List<Object>)data.get('items')).size());
+        context('DELETE','notifications/inbox',null);
+        M07NotificationsApi.disable();
+        System.assertEquals(200,RestContext.response.statusCode);
+        System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Notification']);
+        System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Plan']);
+        System.assertEquals('test-token',[SELECT Push_Token__c FROM Mark07_Profile__c WHERE Id=:pid].Push_Token__c);
+    }
+    @IsTest static void inboxNeverDeletesPlan(){
+        Id planId=[SELECT Id FROM Mark07_Action__c WHERE Type__c='Plan' LIMIT 1].Id;
+        context('DELETE','notifications/inbox/'+planId,null);
+        M07NotificationsApi.disable();
+        System.assertEquals(200,RestContext.response.statusCode);
+        System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE Id=:planId]);
+        System.assertEquals('test-token',[SELECT Push_Token__c FROM Mark07_Profile__c LIMIT 1].Push_Token__c);
+    }
     @IsTest static void onlyEligiblePlans(){
         Test.setMock(HttpCalloutMock.class,new NotifyMock(false));
         Test.startTest();

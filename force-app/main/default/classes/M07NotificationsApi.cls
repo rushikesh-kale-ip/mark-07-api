@@ -18,12 +18,21 @@ global with sharing class M07NotificationsApi {
     @HttpGet global static void status(){
         headers();
         try{
-            Mark07_Profile__c p=linked();Id pid=p.Id;
-            if(suffix()=='inbox'){
-                List<Mark07_Action__c> rows=[SELECT Id,Name,Due_Date__c,CreatedDate FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification' ORDER BY CreatedDate DESC,Id DESC LIMIT 200];
-                Integer total=[SELECT COUNT() FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification'];
+            String path=suffix();
+            if(path=='inbox'){
+                // The inbox needs the linked profile ID, never the push token.
+                Id pid=M07Api.profile(false).Id;
+                Integer pageLimit=200;
+                List<Mark07_Action__c> rows=[SELECT Id,Name,Due_Date__c,CreatedDate
+                    FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification'
+                    WITH USER_MODE ORDER BY CreatedDate DESC,Id DESC LIMIT :pageLimit];
+                Integer total=rows.size();
+                if(total==pageLimit){
+                    total=[SELECT COUNT() FROM Mark07_Action__c
+                        WHERE Profile__c=:pid AND Type__c='Notification' WITH USER_MODE];
+                }
                 result(new Map<String,Object>{'items'=>rows,'count'=>total});
-            }else if(suffix()=='')result(device(p));
+            }else if(path=='')result(device(linked()));
             else error('Unknown notification endpoint');
         }catch(Exception e){error('Unable to load notifications');}
     }
@@ -44,18 +53,19 @@ global with sharing class M07NotificationsApi {
     @HttpDelete global static void disable(){
         headers();
         try{
-            Mark07_Profile__c p=linked();Id pid=p.Id;String path=suffix();
+            Id pid=M07Api.profile(false).Id;String path=suffix();
             if(path==''){
-                update new Mark07_Profile__c(Id=pid,Push_Token__c=null);
-                p.Push_Token__c=null;result(device(p));return;
+                Mark07_Profile__c change=new Mark07_Profile__c(Id=pid,Push_Token__c=null);
+                update change;
+                result(device(change));return;
             }
             List<Mark07_Action__c> rows;
-            if(path=='inbox')rows=[SELECT Id FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification' LIMIT 10000];
+            if(path=='inbox')rows=[SELECT Id FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification' WITH USER_MODE LIMIT 10000];
             else if(path.startsWith('inbox/')){
                 Id noticeId=(Id)path.substringAfter('inbox/');
-                rows=[SELECT Id FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification' AND Id=:noticeId];
+                rows=[SELECT Id FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification' AND Id=:noticeId WITH USER_MODE];
             }else{error('Unknown notification endpoint');return;}
-            if(!rows.isEmpty())delete rows;
+            if(!rows.isEmpty())delete as user rows;
             result(new Map<String,Object>{'deleted'=>rows.size()});
         }catch(Exception e){error('Unable to update notifications');}
     }

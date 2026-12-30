@@ -56,10 +56,7 @@ global with sharing class M07DashboardApi {
         data.put('progression',M07Rank.calculate(xp,ctx.rules));
         data.put('rulesSource',ctx.source);
         List<Object> tags=new List<Object>();
-        Set<String> subjects=new Set<String>();
         List<String> categories=new List<String>{'HEALTH','MENTAL','CAREER','CREATIVITY','PERSONALITY','SPIRITUALITY'};
-        subjects.addAll(categories);
-        subjects.addAll(ctx.skills.keySet());
         Map<String,M07Lifetime.Entry> totals=new Map<String,M07Lifetime.Entry>();
         for(M07Lifetime.Entry prog:M07Lifetime.progress(pid)){
             String k=prog.vScope+'|'+prog.vSubjectKey;

@@ -4,33 +4,32 @@ Salesforce DX metadata for the MARK 07 React PWA. Apex owns validation, scoring,
 
 ## Current project
 
-- `force-app/main/default/`: Apex, tests, three triggers, seven active objects, two permission sets and the existing storage LWC.
+- `force-app/main/default/`: Apex, tests, three triggers, seven active objects, three permission sets and the existing storage LWC.
 - `manifest/package.xml`: canonical inventory of current deployable components.
-- `manifest/cleanup-deploy.xml`: targeted changed Apex and permissions for this cleanup.
-- `manifest/destructiveChanges.xml`: explicit retired metadata deletion list. This is not applied by Git.
+- `manifest/production-cleanup.xml`: narrow, non-destructive update for an existing MARK 07 org.
 - `scripts/apex/initialize-mark07-archive-index.apex`: operational archive index initialization; retain.
 - `scripts/apex/schedule-mark07-archive.apex`: optional archive schedule; retain. Check existing scheduled jobs before running it.
 - `docs/`: scoring and API reference.
 
-## Cleanup on an existing org
+## Validate this update on an existing org
 
-This release retires five legacy objects, three unused Phase fields, an unsupported notification endpoint, the migration script and outdated partial deployment manifests. It preserves current V1/V2 contracts and the seven active objects. No records in the active objects are purged.
+The previous retirement manifests were removed from source. The historical deletion list
+included M07NotificationsApi, which is now in active use. Do not reuse it.
+This update includes only the classes named in production-cleanup.xml.
+It does not deploy custom label values, storage metadata, or permission sets.
 
-The destructive manifest deletes metadata and its legacy data; use only after confirming the data is disposable and no org-only flows, reports, layouts, permission sets, classes or integrations depend on it. Inspect the deletion list; if an entry was already removed in the org, exclude that entry after checking its absence. Do not bypass dependency errors.
-
-From the repository root (replace Mark07 with your Salesforce alias if necessary):
-
-```powershell
-sf project deploy start --manifest manifest/cleanup-deploy.xml --post-destructive-changes manifest/destructiveChanges.xml --target-org Mark07 --dry-run --test-level RunLocalTests
-```
-
-Only after validation passes, execute the same deployment without dry-run:
+Run from the repository root. Change the alias if needed.
 
 ```powershell
-sf project deploy start --manifest manifest/cleanup-deploy.xml --post-destructive-changes manifest/destructiveChanges.xml --target-org Mark07 --test-level RunLocalTests
+sf project deploy start --manifest manifest/production-cleanup.xml --target-org Mark07 --dry-run --test-level RunLocalTests --wait 30
 ```
 
-For an existing org, the targeted manifest avoids unnecessarily redeploying the Big Object index and unchanged LWC. For new environments, the full manifest is the current source inventory; org-specific Big Object/index and security setup still need validation. Normal API and data versions are unchanged.
+After successful validation, deploy the same manifest without --dry-run.
+If the CLI reports pending jobs or incomplete validation, resolve that before deploying.
+Check the connected app user has the existing MARK_07_Integration_Access
+permissions to read and delete Action records and read inbox fields.
+Verify the notification count, single and bulk mark-as-read, and reward history
+using a test profile before rolling out to other users.
 
 ## Storage operations
 

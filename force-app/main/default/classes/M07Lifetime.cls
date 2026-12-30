@@ -47,8 +47,10 @@ public with sharing class M07Lifetime {
         return e;
     }
     private static List<Entry> load(Id pid,Boolean mastery){
-        Mark07_Profile__c p=[SELECT Mastery_JSON__c,Awards_JSON__c FROM Mark07_Profile__c WHERE Id=:pid];
-        String raw=mastery?p.Mastery_JSON__c:p.Awards_JSON__c;
+        // Read only the requested long text. A write later in this transaction must be visible.
+        String raw;
+        if(mastery)raw=[SELECT Mastery_JSON__c FROM Mark07_Profile__c WHERE Id=:pid].Mastery_JSON__c;
+        else raw=[SELECT Awards_JSON__c FROM Mark07_Profile__c WHERE Id=:pid].Awards_JSON__c;
         return String.isBlank(raw)?new List<Entry>():(List<Entry>)JSON.deserialize(raw,List<Entry>.class);
     }
     public static List<Entry> progress(Id pid){return load(pid,true);}
@@ -81,11 +83,12 @@ public with sharing class M07Lifetime {
         for(Entry e:source)if(afterKey==null||e.vExternalKey.compareTo(afterKey)>0)indexed.put(e.vExternalKey,e);
         List<String> keys=new List<String>(indexed.keySet());keys.sort();
         List<Object> items=new List<Object>();String last;
+        List<String> fields=M07Catalog.FIELDS.get(module).split(',');
         for(String k:keys){
             if(items.size()==pageSize)break;
             Entry e=indexed.get(k);Map<String,Object> raw=e.asMap();
             Map<String,Object> out=new Map<String,Object>{'key'=>k,'name'=>e.vName};
-            for(String f:M07Catalog.FIELDS.get(module).split(','))out.put(f,raw.get(f));
+            for(String f:fields)out.put(f,raw.get(f));
             items.add(out);last=k;
         }
         return new Map<String,Object>{'items'=>items,'nextCursor'=>keys.size()>pageSize?last:null};
