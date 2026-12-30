@@ -65,6 +65,7 @@
         <name>LightningComponentBundle</name>
     </types>
     <types>
+        <members>MARK_07_Admin_Maintenance</members>
         <members>MARK_07_Integration_Access</members>
         <members>MARK_07_Storage</members>
         <name>PermissionSet</name>
