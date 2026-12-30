@@ -32,10 +32,10 @@ public with sharing class M07Notify {
         try{
             String project=Label.M07_Firebase_Project;
             if(!Test.isRunningTest() && !Pattern.matches('[a-z][a-z0-9-]{4,29}',project))return false;
-            HttpResponse r=post('callout:M07_FCM/v1/projects/'+project+'/messages:send','application/json',
+            HttpResponse r=post('callout:M07_Firebase/v1/projects/'+project+'/messages:send','application/json',
                 JSON.serialize(new Map<String,Object>{'message'=>new Map<String,Object>{
                     'token'=>token,'data'=>new Map<String,String>{'title'=>title,'body'=>message,'route'=>route,'tag'=>tag},
-                    'webpush'=>new Map<String,Object>{'headers'=>new Map<String,String>{'TTL'=>'10800','Urgency'=>'high'}}}}),accessToken());
+                    'webpush'=>new Map<String,Object>{'headers'=>new Map<String,String>{'TTL'=>'10800','Urgency'=>'high' }}}}),null);
             return r.getStatusCode()==200 && ((Map<String,Object>)JSON.deserializeUntyped(r.getBody())).containsKey('name');
         }catch(Exception e){return false;}
     }
