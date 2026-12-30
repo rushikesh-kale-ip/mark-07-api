@@ -32,6 +32,11 @@ private class M07ArchiveTest {
         System.assertEquals(0,M07Storage.archiveStatus().get('days'));
         Map<String,Object> before=M07Storage.status();
         System.assertEquals(1,before.get('eligible'));
+        System.assertEquals(0,before.get('actions'));
+        System.assertEquals(0,before.get('knowledge'));
+        System.assertEquals(0,before.get('phases'));
+        System.assertEquals(2,before.get('regularRecords'),'Profile plus one live History');
+        System.assertEquals(4,before.get('estimatedRegularKB'));
         System.assertEquals(Date.today().addDays(-7),before.get('dailyCutoff'));
         System.assertEquals(Date.today().addDays(-30),before.get('historyCutoff'));
         System.assertEquals(1,M07Storage.archive());
@@ -45,6 +50,7 @@ private class M07ArchiveTest {
         System.assertEquals(1,M07Storage.verifyArchive());
         System.assertEquals(1,M07Storage.cleanHistory());
         System.assertEquals(0,M07Storage.status().get('history'));
+        System.assertEquals(1,M07Storage.status().get('regularRecords'),'Archived copies do not count as regular records');
         System.assertEquals(1,M07Storage.archiveStatus().get('days'));
     }
     @IsTest static void guardedCleanup(){
@@ -82,6 +88,12 @@ private class M07ArchiveTest {
         Mark07_History__c h=[SELECT Activity_JSON__c,Daily_XP__c FROM Mark07_History__c LIMIT 1];
         System.assert(h.Activity_JSON__c.contains('Study')&&h.Activity_JSON__c.contains('Remember'));
         System.assertEquals(0,h.Daily_XP__c);
+        insert new Mark07_Phase__c(Name='Phase test',External_Key__c='storage-phase',Profile__c=pid,
+            Start_Date__c=Date.today().addDays(-2),Status__c='Active',Phase_Code__c='storage-phase');
+        Map<String,Object> counts=M07Storage.status();
+        System.assertEquals(1,counts.get('actions'));
+        System.assertEquals(1,counts.get('knowledge'));
+        System.assertEquals(1,counts.get('phases'));
     }
     @IsTest static void mixedProfileActivity(){
         Id currentId=M07Api.profile(false).Id;
@@ -96,6 +108,7 @@ private class M07ArchiveTest {
         };
         Test.stopTest();
         System.assertEquals(1,[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:currentId]);
+        System.assertEquals(1,M07Storage.status().get('actions'),'Only active profile records count');
         Id legacyId=legacy.Id;
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:legacyId]);
         Mark07_History__c h=[SELECT Activity_JSON__c FROM Mark07_History__c WHERE Profile__c=:currentId LIMIT 1];

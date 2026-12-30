@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 
 const source = readFileSync(new URL('../../force-app/main/default/lwc/mark07Storage/mark07Storage.js', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '')
+    .replace(/@api\s+/g, '')
     .replace('export default class', 'class') + '\nMark07Storage;';
-const live = { daily: 28, dailyEligible: 25, history: 31, eligible: 5, used: 8, capacity: 10,
+const live = { daily: 28, dailyEligible: 25, history: 31, eligible: 5, used: 8, capacity: 10, actions: 4, knowledge: 2, phases: 1, regularRecords: 67, estimatedRegularKB: 134,
     dailyCutoff: '2026-12-23', historyCutoff: '2026-11-30', archiveBatch: 5, dailyBatch: 25 };
 
 function setup(overrides = {}) {
@@ -129,4 +130,50 @@ test('archive caps are marked as lower bounds; over-capacity storage is not clam
     assert.equal(c.archivedTotal, (10000).toLocaleString() + '+');
     assert.equal(c.progressValue, 100);
     assert.match(c.usageLabel, /120%/);
+});
+
+test('whole MB usage never masquerades as precise org usage; estimate is separate', async () => {
+    const { component: c } = setup({ status: async () => ({ ...live, used: 0, capacity: 5 }) });
+    await c.refresh();
+    assert.equal(c.usageLabel, '0 / 5 MB (0%)');
+    assert.equal(c.estimatedStorageLabel, '~134 KB');
+    assert.equal(c.regularRecordsLabel, '67');
+    c.data = { ...live, estimatedRegularKB: 2048 };
+    assert.equal(c.estimatedStorageLabel, '~2 MB');
+});
+
+test('configurable archive allocation preserves small percentages and capped counts', async () => {
+    const { component: c } = setup();
+    await c.refresh();
+    assert.equal(c.archiveCapacityLabel, (1000000).toLocaleString());
+    assert.equal(c.archivePercentLabel, '<0.01%');
+    c.archiveCapacity = 200;
+    assert.equal(c.archivePercentLabel, '1%');
+    c.archiveData = { days: 10000, atLeast: true };
+    c.archiveCapacity = 1000000;
+    assert.equal(c.archivePercentLabel, 'At least 1%');
+    assert.equal(c.archiveProgressValue, 1);
+    c.archiveCapacity = 0;
+    assert.equal(c.archiveUsageAvailable, false);
+    assert.equal(c.archivePercentLabel, '—');
+    c.archiveCapacity = 1000000;
+    c.archiveData = {};
+    assert.equal(c.archiveUsageAvailable, false);
+    assert.equal(c.archivePercentLabel, '—');
+});
+
+test('object cards use live profile-scoped counts and distinguish zero from unavailable', async () => {
+    const { component: c } = setup();
+    await c.refresh();
+    assert.equal(c.actionTotal, '4');
+    assert.equal(c.knowledgeTotal, '2');
+    assert.equal(c.phaseTotal, '1');
+    c.data = { actions: 0, knowledge: 0, phases: 0 };
+    assert.equal(c.actionTotal, '0');
+    assert.equal(c.knowledgeTotal, '0');
+    assert.equal(c.phaseTotal, '0');
+    c.data = {};
+    assert.equal(c.actionTotal, '—');
+    assert.equal(c.knowledgeTotal, '—');
+    assert.equal(c.phaseTotal, '—');
 });

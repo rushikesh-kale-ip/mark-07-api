@@ -1,4 +1,4 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, api } from 'lwc';
 import confirm from 'lightning/confirm';
 import status from '@salesforce/apex/M07Storage.status';
 import archiveStatus from '@salesforce/apex/M07Storage.archiveStatus';
@@ -11,8 +11,14 @@ import restoreDay from '@salesforce/apex/M07Storage.restoreDay';
 const errorText = error => error?.body?.message || error?.message || 'Unexpected storage error';
 const count = value => value == null ? '—' : Number(value).toLocaleString();
 const positive = value => Number(value) > 0;
+const validNumber = value => value != null && Number.isFinite(Number(value)) && Number(value) >= 0;
+const percentText = value => value > 0 && value < 0.01 ? '<0.01%' :
+    `${Number(value.toFixed(2)).toLocaleString()}%`;
+const storageSize = kb => kb < 1024 ? `${count(kb)} KB` :
+    `${(kb / 1024).toLocaleString(undefined, { maximumFractionDigits: 2 })} MB`;
 
 export default class Mark07Storage extends LightningElement {
+    @api archiveCapacity = 1000000;
     data = {};
     archiveData = {};
     busy = false;
@@ -29,6 +35,9 @@ export default class Mark07Storage extends LightningElement {
     get dailyEligible() { return count(this.data.dailyEligible); }
     get historyTotal() { return count(this.data.history); }
     get historyEligible() { return count(this.data.eligible); }
+    get actionTotal() { return count(this.data.actions); }
+    get knowledgeTotal() { return count(this.data.knowledge); }
+    get phaseTotal() { return count(this.data.phases); }
     get archivedTotal() {
         return this.archiveData.days == null ? '—' : count(this.archiveData.days) + (this.archiveData.atLeast ? '+' : '');
     }
@@ -40,17 +49,36 @@ export default class Mark07Storage extends LightningElement {
         return this.busy || !this.hasStatus || !this.day || !this.data.historyCutoff || this.day > this.data.historyCutoff;
     }
     get usageAvailable() {
-        return this.data.used != null && this.data.capacity != null && Number(this.data.capacity) > 0 &&
-            Number.isFinite(Number(this.data.used)) && Number.isFinite(Number(this.data.capacity));
+        return validNumber(this.data.used) && validNumber(this.data.capacity) && Number(this.data.capacity) > 0;
     }
     get usagePercent() {
-        return this.usageAvailable ? Math.round(Number(this.data.used) / Number(this.data.capacity) * 100) : 0;
+        return this.usageAvailable ? Number(this.data.used) / Number(this.data.capacity) * 100 : 0;
     }
     get progressValue() { return Math.max(0, Math.min(100, this.usagePercent)); }
     get usageLabel() {
-        return this.usageAvailable ? `${count(this.data.used)} / ${count(this.data.capacity)} MB (${this.usagePercent}%)` : 'Org data storage unavailable';
+        return this.usageAvailable ? `${count(this.data.used)} / ${count(this.data.capacity)} MB (${percentText(this.usagePercent)})` : 'Org data storage unavailable';
     }
     get usageClass() { return this.usagePercent >= 90 ? 'usage usage-high' : 'usage'; }
+    get estimatedStorageLabel() {
+        return validNumber(this.data.estimatedRegularKB) ? `~${storageSize(Number(this.data.estimatedRegularKB))}` : '—';
+    }
+    get regularRecordsLabel() { return count(this.data.regularRecords); }
+    get archiveCapacityAvailable() {
+        return validNumber(this.archiveCapacity) && Number(this.archiveCapacity) > 0 && Number.isInteger(Number(this.archiveCapacity));
+    }
+    get archiveUsageAvailable() {
+        return this.archiveCapacityAvailable && validNumber(this.archiveData.days);
+    }
+    get archiveCapacityLabel() { return this.archiveCapacityAvailable ? count(this.archiveCapacity) : '—'; }
+    get archiveUsagePercent() {
+        return this.archiveUsageAvailable ? Number(this.archiveData.days) / Number(this.archiveCapacity) * 100 : 0;
+    }
+    get archiveProgressValue() { return Math.max(0, Math.min(100, this.archiveUsagePercent)); }
+    get archivePercentLabel() {
+        if (!this.archiveUsageAvailable) return '—';
+        const label = percentText(this.archiveUsagePercent);
+        return this.archiveData.atLeast ? `At least ${this.archiveUsagePercent.toLocaleString(undefined, { maximumFractionDigits: 6 })}%` : label;
+    }
     get feedbackClass() { return this.actionError ? 'feedback feedback-error' : 'feedback'; }
     get scheduleState() { return this.archiveData.scheduleState || 'Unavailable'; }
     get dailyBatch() { return this.data.dailyBatch || 25; }

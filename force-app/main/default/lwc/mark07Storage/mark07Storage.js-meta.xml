@@ -3,4 +3,9 @@
     <isExposed>true</isExposed>
     <masterLabel>MARK 07 Storage</masterLabel>
     <targets><target>lightning__AppPage</target><target>lightning__HomePage</target></targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__AppPage,lightning__HomePage">
+            <property name="archiveCapacity" type="Integer" label="Org Big Object record allocation" default="1000000" description="Standard allocation is 1,000,000; change to your verified org allocation if different."/>
+        </targetConfig>
+    </targetConfigs>
 </LightningComponentBundle>

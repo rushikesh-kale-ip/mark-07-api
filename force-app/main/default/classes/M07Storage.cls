@@ -13,6 +13,16 @@ public with sharing class M07Storage implements Schedulable {
             'history'=>[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid],
             'eligible'=>[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c<=:cutoff],
             'dailyEligible'=>[SELECT COUNT() FROM Mark07_Daily__c WHERE Profile__c=:pid AND Record_Date__c<=:dailyCutoff AND V2_Revision__c!=null]};
+        // Fine-grained estimate for this profile only; OrgLimits reports whole MB.
+        Integer actionCount=[SELECT COUNT() FROM Mark07_Action__c WHERE Profile__c=:pid];
+        Integer knowledgeCount=[SELECT COUNT() FROM Mark07_Knowledge__c WHERE Profile__c=:pid];
+        Integer phaseCount=[SELECT COUNT() FROM Mark07_Phase__c WHERE Profile__c=:pid];
+        info.put('actions',actionCount);
+        info.put('knowledge',knowledgeCount);
+        info.put('phases',phaseCount);
+        Integer regularRecords=1+(Integer)info.get('daily')+(Integer)info.get('history')+actionCount+knowledgeCount+phaseCount;
+        info.put('regularRecords',regularRecords);
+        info.put('estimatedRegularKB',regularRecords*2);
         for(System.OrgLimit lim:System.OrgLimits.getAll()){
             if(lim.getName()=='DataStorageMB'){info.put('used',lim.getValue());info.put('capacity',lim.getLimit());}
         }

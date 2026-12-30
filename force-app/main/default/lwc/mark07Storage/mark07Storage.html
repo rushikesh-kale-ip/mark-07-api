@@ -21,26 +21,52 @@
                 <template lwc:if={usageAvailable}>
                     <lightning-progress-bar value={progressValue} size="large"></lightning-progress-bar>
                 </template>
-                <p class="muted">Org-wide regular data storage. Big Object capacity is separate.</p>
+                <p class="muted">Org-wide regular data storage · Salesforce reports whole MB.</p>
+                <div class="estimate">
+                    <span class="muted">MARK 07 estimate · {regularRecordsLabel} regular records (including profile) · ~2 KB per record</span>
+                    <strong>{estimatedStorageLabel}</strong>
+                </div>
             </section>
             <div class="metrics">
                 <section class="metric metric-daily">
-                    <lightning-icon icon-name="utility:dayview" size="small"></lightning-icon>
+                    <span class="metric-icon"><lightning-icon icon-name="utility:dayview" size="small" alternative-text="Daily"></lightning-icon></span>
                     <h2>Daily records</h2>
                     <strong>{dailyTotal}</strong>
                     <p>{dailyEligible} age-eligible · 7 days</p>
                 </section>
                 <section class="metric metric-history">
-                    <lightning-icon icon-name="utility:clock" size="small"></lightning-icon>
+                    <span class="metric-icon"><lightning-icon icon-name="utility:clock" size="small" alternative-text="History"></lightning-icon></span>
                     <h2>History records</h2>
                     <strong>{historyTotal}</strong>
                     <p>{historyEligible} age-eligible · 30 days</p>
                 </section>
                 <section class="metric metric-archive">
-                    <lightning-icon icon-name="standard:database" size="small"></lightning-icon>
+                    <span class="metric-icon"><lightning-icon icon-name="standard:database" size="small" alternative-text="Archive"></lightning-icon></span>
                     <h2>Archived days</h2>
                     <strong>{archivedTotal}</strong>
-                    <p>Profile-specific Big Object copies</p>
+                    <p>of {archiveCapacityLabel} configured records · {archivePercentLabel}</p>
+                    <template lwc:if={archiveUsageAvailable}>
+                        <div class="archive-meter"><lightning-progress-bar value={archiveProgressValue} size="small"></lightning-progress-bar></div>
+                    </template>
+                    <p>My archived days, not org-wide usage</p>
+                </section>
+                <section class="metric metric-action">
+                    <span class="metric-icon"><lightning-icon icon-name="utility:task" size="small" alternative-text="Action"></lightning-icon></span>
+                    <h2>Action records</h2>
+                    <strong>{actionTotal}</strong>
+                    <p>Tasks, goals, skills and other actions</p>
+                </section>
+                <section class="metric metric-knowledge">
+                    <span class="metric-icon"><lightning-icon icon-name="utility:note" size="small" alternative-text="Knowledge"></lightning-icon></span>
+                    <h2>Knowledge records</h2>
+                    <strong>{knowledgeTotal}</strong>
+                    <p>Notes, learning and affirmations</p>
+                </section>
+                <section class="metric metric-phase">
+                    <span class="metric-icon"><lightning-icon icon-name="utility:event" size="small" alternative-text="Phase"></lightning-icon></span>
+                    <h2>Phase records</h2>
+                    <strong>{phaseTotal}</strong>
+                    <p>Life phases</p>
                 </section>
             </div>
             <template lwc:if={archiveError}>
