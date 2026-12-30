@@ -61,6 +61,25 @@ private class M07ArchiveTest {
         System.assert(h.Activity_JSON__c.contains('Study')&&h.Activity_JSON__c.contains('Remember'));
         System.assertEquals(0,h.Daily_XP__c);
     }
+    @IsTest static void mixedProfileActivity(){
+        Id currentId=M07Api.profile(false).Id;
+        Mark07_Profile__c legacy=new Mark07_Profile__c(Name='Legacy',Display_Name__c='Legacy',Active__c=false,
+            External_Key__c='legacy-activity',User_Key__c='legacy-activity',Journey_Start_Date__c=Date.today().addDays(-100),
+            Total_XP__c=0,Level__c=1,Rank__c='Bronze I');
+        insert legacy;
+        Test.startTest();
+        insert new List<Mark07_Action__c>{
+            new Mark07_Action__c(Name='Current goal',Type__c='Goal',External_Key__c='mixed-current',Profile__c=currentId),
+            new Mark07_Action__c(Name='Legacy goal',Type__c='Goal',External_Key__c='mixed-legacy',Profile__c=legacy.Id)
+        };
+        Test.stopTest();
+        System.assertEquals(1,[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:currentId]);
+        Id legacyId=legacy.Id;
+        System.assertEquals(0,[SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:legacyId]);
+        Mark07_History__c h=[SELECT Activity_JSON__c FROM Mark07_History__c WHERE Profile__c=:currentId LIMIT 1];
+        System.assert(h.Activity_JSON__c.contains('Current goal'));
+        System.assert(!h.Activity_JSON__c.contains('Legacy goal'));
+    }
     @IsTest static void scheduledCopyLeavesHistory(){
         Id pid=M07Api.profile(false).Id;
         Mark07_History__c h=makeDay(pid,31);

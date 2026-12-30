@@ -1,5 +1,4 @@
 public with sharing class M07Activity {
-    public static Boolean migrating=false;
     public static void typeActions(List<Mark07_Action__c> rows){
         Map<String,Schema.RecordTypeInfo> types=Mark07_Action__c.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName();
         Map<Id,Schema.RecordTypeInfo> byId=Mark07_Action__c.SObjectType.getDescribe().getRecordTypeInfosById();
@@ -27,16 +26,18 @@ public with sharing class M07Activity {
     }
     public static String current(Id pid){return JSON.serialize(collect(new Set<Id>{pid}).get(pid),true);}
     public static void capture(List<SObject> added,List<SObject> removed){
-        if(migrating)return;
         Set<Id> ids=new Set<Id>();
         if(added!=null)for(SObject item:added)ids.add((Id)item.get('Profile__c'));
         if(removed!=null)for(SObject item:removed)ids.add((Id)item.get('Profile__c'));
+        if(ids.isEmpty())return;
         Date dt=Date.today();
         List<Mark07_Profile__c> profiles=[SELECT External_Key__c FROM Mark07_Profile__c WHERE Id IN :ids AND V2_Start_Date__c<=:dt FOR UPDATE];
         if(profiles.isEmpty())return;
+        // Only V2-enabled profiles need History snapshots. Avoid collecting other profiles.
+        Set<Id> activeIds=new Map<Id,Mark07_Profile__c>(profiles).keySet();
         Map<Id,Mark07_History__c> prior=new Map<Id,Mark07_History__c>();
-        for(Mark07_History__c h:[SELECT Id,Profile__c FROM Mark07_History__c WHERE Profile__c IN :ids AND Record_Date__c=:dt])prior.put(h.Profile__c,h);
-        Map<Id,Map<String,List<Object>>> state=collect(ids);
+        for(Mark07_History__c h:[SELECT Id,Profile__c FROM Mark07_History__c WHERE Profile__c IN :activeIds AND Record_Date__c=:dt])prior.put(h.Profile__c,h);
+        Map<Id,Map<String,List<Object>>> state=collect(activeIds);
         List<Mark07_History__c> changes=new List<Mark07_History__c>();
         for(Mark07_Profile__c p:profiles){
             Mark07_History__c h=prior.get(p.Id);

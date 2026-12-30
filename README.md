@@ -1,58 +1,43 @@
-# Salesforce DX Project
+# MARK 07 — Salesforce backend
 
-Salesforce DX is a development approach that brings source-driven development, team collaboration, and continuous integration to the Salesforce Platform. Instead of working directly in an org through a web browser, you work with metadata as source files in a local DX project, track changes in version control, and deploy through automated processes.
+Salesforce DX metadata for the MARK 07 React PWA. Apex owns validation, scoring, XP, snapshots and archive access. The React app is a separate repository.
 
-This project template gets you started with the tools and structure you need to build Salesforce applications using source control, scratch orgs, and the Salesforce CLI.
+## Current project
 
-## Prerequisites
+- `force-app/main/default/`: Apex, tests, three triggers, seven active objects, two permission sets and the existing storage LWC.
+- `manifest/package.xml`: canonical inventory of current deployable components.
+- `manifest/cleanup-deploy.xml`: targeted changed Apex and permissions for this cleanup.
+- `manifest/destructiveChanges.xml`: explicit retired metadata deletion list. This is not applied by Git.
+- `scripts/apex/initialize-mark07-archive-index.apex`: operational archive index initialization; retain.
+- `scripts/apex/schedule-mark07-archive.apex`: optional archive schedule; retain. Check existing scheduled jobs before running it.
+- `docs/`: scoring and API reference.
 
-Before you start, make sure you have:
+## Cleanup on an existing org
 
-- **Salesforce CLI** - Download from [developer.salesforce.com/tools/salesforcecli](https://developer.salesforce.com/tools/salesforcecli). See [Install Salesforce CLI](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_install_cli.htm) for details.
-- **VS Code with Salesforce Extension Pack** - See [Installation Instructions](https://developer.salesforce.com/docs/platform/sfvscode-extensions/guide/install.html) for details. Includes the Agentforce Vibes extension.
-- **A development org** - Sign up for a free Developer Edition org [here](https://developer.salesforce.com/signup).
-- **Dev Hub enabled** (optional, required to create scratch orgs) - You can enable Dev Hub in your development org under Setup > Dev Hub.  See [Provide Developers Access to Salesforce DX Tools](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_setup_dx_tools.htm).
+This release retires five legacy objects, three unused Phase fields, an unsupported notification endpoint, the migration script and outdated partial deployment manifests. It preserves current V1/V2 contracts and the seven active objects. No records in the active objects are purged.
 
-## Project Structure
+The destructive manifest deletes metadata and its legacy data; use only after confirming the data is disposable and no org-only flows, reports, layouts, permission sets, classes or integrations depend on it. Inspect the deletion list; if an entry was already removed in the org, exclude that entry after checking its absence. Do not bypass dependency errors.
 
-Your DX project follows this structure:
+From the repository root (replace Mark07 with your Salesforce alias if necessary):
 
-- **`force-app/main/default/`** - Your metadata source files live in this default package directory. You can configure additional package directories in the `sfdx-project.json` file.
-- **`config/`** - Scratch org definitions and project settings
-- **`scripts/`** - Automation scripts for common tasks
-- **`sfdx-project.json`** - Project manifest that defines package directories, namespace, API version, and other project-level settings
+```powershell
+sf project deploy start --manifest manifest/cleanup-deploy.xml --post-destructive-changes manifest/destructiveChanges.xml --target-org Mark07 --dry-run --test-level RunLocalTests
+```
 
-See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_ws_config.htm).
+Only after validation passes, execute the same deployment without dry-run:
 
-## Get Started
+```powershell
+sf project deploy start --manifest manifest/cleanup-deploy.xml --post-destructive-changes manifest/destructiveChanges.xml --target-org Mark07 --test-level RunLocalTests
+```
 
-Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.
+For an existing org, the targeted manifest avoids unnecessarily redeploying the Big Object index and unchanged LWC. For new environments, the full manifest is the current source inventory; org-specific Big Object/index and security setup still need validation. Normal API and data versions are unchanged.
 
-## Common Salesforce CLI Commands
+## Storage operations
 
-Here are common CLI commands that you'll use the most:
+The current Scheduled Apex job archives eligible history only. Manual Storage LWC actions verify archives, delete eligible Daily/History records and restore archived days. The cleanup does not change retention logic, activate a scheduler or delete any active data. Test storage workflows separately before using them on real records.
 
-- `sf org login web`: Authorize an org
-- `sf org open`: Open your org in a browser
-- `sf org create scratch`: Create a scratch org
-- `sf project deploy start`: Deploy metadata to your org
-- `sf project retrieve start`: Retrieve metadata from your org
-- `sf template generate <artifact>`: Scaffold new components, such as Apex classes and triggers, LWC components, Lightning apps, and more
-- `sf apex <command>`: Run Apex tests, run anonymous Apex blocks, and view logs
-- `sf data <command>`: Work with test data
-- `sf alias <command>`: Manage org aliases
-- `sf config <command>`: Configure CLI settings
+## Local development
 
-## Use Agentforce Vibes to Build Lightning Apps
+Install Salesforce CLI and authorize the intended development org. Optional npm tooling is for LWC lint, formatting and Jest; it is not required to compile or deploy Apex. After the package change, run npm install if you use that tooling. Run tests in Salesforce; local source checks are not a substitute for validation.
 
-Transform your ideas into custom Lightning apps that extend CRM workflows directly in Lightning Experience. Through natural conversations with Agentforce Vibes, implement custom objects and fields, complex business logic, and dynamic UI components. See [Build a Lightning App Using Agentforce Vibes](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/lexapp-overview.html).
-
-## Additional Resources
-
-- [Agentforce Vibes Developer Guide](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/einstein-overview.html)
-- [Salesforce CLI Installation Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_intro.htm)
-- [Salesforce DX Developer Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/)
-- [Salesforce CLI Command Reference](https://developer.salesforce.com/docs/atlas.en-us.sfdx_cli_reference.meta/sfdx_cli_reference/)
-- [Salesforce CLI Plugin Development Guide](https://developer.salesforce.com/docs/platform/salesforce-cli-plugin/guide/conceptual-overview.html)
-- [Salesforce VS Code Extensions Documentation](https://developer.salesforce.com/tools/vscode/)
-
+Keep credentials, org auth and local settings outside Git.
