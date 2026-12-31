@@ -52,6 +52,8 @@ global with sharing class M07DashboardApi {
             WITH USER_MODE ORDER BY Display_Order__c,Name,External_Key__c LIMIT 201];
         if(cfg.size()>200)throw new DashboardCapacityException('Too many configuration records');
         M07Engine.Context ctx=M07Engine.load(profileRow.External_Key__c,cfg);
+        M07Studio.applyTiers(ctx.rules,M07Studio.getSettings(pid));
+        data.put('rankTiers',ctx.rules.ranks);
         Integer xp=profileRow.Total_XP__c==null?0:profileRow.Total_XP__c.intValue();
         data.put('progression',M07Rank.calculate(xp,ctx.rules));
         data.put('rulesSource',ctx.source);

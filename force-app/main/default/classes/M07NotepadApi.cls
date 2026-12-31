@@ -10,7 +10,7 @@ global with sharing class M07NotepadApi {
         try{
             String path=RestContext.request.requestURI.substringAfter('/notepad/');
             Boolean listing=verb=='POST' && path=='search';
-            Boolean createNote=verb=='POST' && path=='';
+            Boolean createNote=verb=='POST' && (path==''||path=='restore');
             M07Api.require(listing || createNote || (verb!='POST' && validKey(path)),'Invalid note path');
             Id pid=M07Api.profile(!listing && verb!='GET').Id;
             Object result;
@@ -59,6 +59,13 @@ global with sharing class M07NotepadApi {
         Mark07_Note__c n;
         if(verb=='POST'){
             String k=String.valueOf(9999999999999L-System.now().getTime())+EncodingUtil.convertToHex(Crypto.generateAesKey(128)).left(19);
+            if(path=='restore'){
+                k=M07Api.param('key');
+                M07Api.require(validKey(k) && M07Api.profile(false).External_Key__c==M07Api.param('owner') &&
+                    FeatureManagement.checkPermission('M07_Restore_V2'),'Check note owner and restore permission');
+                if([SELECT COUNT() FROM Mark07_Note__c WHERE Profile__c=:pid AND Note_Key__c=:k]>0 ||
+                    !M07NoteSync.read(pid,k,null,1).isEmpty())return 'skipped';
+            }
             n=new Mark07_Note__c(Profile__c=pid,Note_Key__c=k,Revision__c=0);
         }else{
             n=findNote(pid,path);

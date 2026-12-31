@@ -78,6 +78,11 @@
         <externalCredentialPrincipal>M07_Firebase_External-FirebasePrincipal</externalCredentialPrincipal>
     </externalCredentialPrincipalAccesses>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>Mark07_History__c.AI_Summary__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>Mark07_Action__c.Active__c</field>
         <readable>true</readable>

@@ -15,7 +15,8 @@ global with sharing class M07V2Api {
             String uri=RestContext.request.requestURI.substringAfter('/mark07/v2/');
             Date today=Date.today();
             Object data;
-            if(method=='PUT'&&uri=='daily')data=M07V2Store.save(p,M07V2Inputs.objectMap(M07Api.body()));
+            if(uri=='studio')data=M07Studio.handle(p,method,M07Api.param('op'));
+            else if(method=='PUT'&&uri=='daily')data=M07V2Store.save(p,M07V2Inputs.objectMap(M07Api.body()));
             else if(method=='PUT'&&uri=='profile')data=M07V2Store.settings(p,M07V2Inputs.objectMap(M07Api.body()));
             else if(method=='POST'&&uri.startsWith('tasks/')&&(uri.endsWith('/complete')||uri.endsWith('/delete'))){
                 List<String> parts=uri.split('/');M07Api.require(parts.size()==3,'Invalid task path');
@@ -45,7 +46,8 @@ global with sharing class M07V2Api {
             }else M07Api.require(false,'Unsupported route or method');
             if(sp!=null){Database.releaseSavepoint(sp);sp=null;}
             M07Api.send(200,new Map<String,Object>{'ok'=>true,'data'=>data});
-        }catch(M07V2Store.ConflictException  e){rollback(sp);fail(409,e.getMessage());}
+         }catch(M07Coach.CoachException e){rollback(sp);fail(403,'Coach permission required');}
+        catch(M07V2Store.ConflictException  e){rollback(sp);fail(409,e.getMessage());}
         catch(M07Api.ApiException e){rollback(sp);fail(400,e.getMessage());}
         catch(M07Engine.BadInputException e){rollback(sp);fail(409,e.getMessage());}
         catch(JSONException e){rollback(sp);fail(400,'Invalid JSON');}

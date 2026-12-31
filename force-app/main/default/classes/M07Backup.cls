@@ -9,7 +9,9 @@ public with sharing class M07Backup {
             return new Map<String,Object>{'version'=>1,'profileKey'=>p.External_Key__c,'entity'=>entity,'page'=>M07Catalog.page(p,entity,M07Api.param('after'),5)};
         }
         M07Api.require(method=='POST' && new Set<String>{'validate','restore'}.contains(action),'Unknown backup operation');
-        Map<String,Object> input=M07Api.body();
+        return restoreSources(p,action,M07Api.body());
+    }
+    public static Object restoreSources(Mark07_Profile__c p,String action,Map<String,Object> input){
         M07Api.require(M07Api.str(input.get('version'))=='1' && M07Api.str(input.get('profileKey'))==p.External_Key__c,'Backup version or owner mismatch');
         String entity=M07Api.str(input.get('entity'));
         M07Api.require(new Set<String>{'config','phases','knowledge','tasks','actions','daily'}.contains(entity),'Derived entities are audit-only; restore source entities');

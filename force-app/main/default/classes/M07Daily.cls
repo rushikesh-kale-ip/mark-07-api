@@ -38,7 +38,9 @@ public with sharing class M07Daily {
         Id pid=p.Id;
         List<Mark07_Action__c> cfg=[SELECT External_Key__c,Type__c,Active__c,Skill_Status__c,Category__c,Settings_JSON__c FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c NOT IN ('Task','Long Term Task','Goal','Problem','Learning Implementation','Plan','Notification') WITH USER_MODE LIMIT 501];
         M07Api.require(cfg.size()<=500,'Configuration capacity exceeded');
-        return M07Engine.load(p.External_Key__c,cfg);
+        M07Engine.Context ctx=M07Engine.load(p.External_Key__c,cfg);
+        if(p.Id!=null)M07Studio.applyTiers(ctx.rules,M07Studio.getSettings(p.Id));
+        return ctx;
     }
     private static void range(Integer n,Integer maxValue){M07Api.require(n==null || (n>=0 && n<=maxValue),'Numeric input outside allowed range');}
     public static M07Engine.Day toDay(Input i,Date dt,M07Engine.Context ctx,List<DoneTask> tasks){

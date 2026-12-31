@@ -1,0 +1,4 @@
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions><enabled>true</enabled><name>M07_Restore_V2</name></customPermissions>
+    <label>MARK 07 Restore V2</label>
+</PermissionSet>

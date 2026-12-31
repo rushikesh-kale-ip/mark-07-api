@@ -1,4 +1,4 @@
-// Manual entry points only. No controller annotation, save hook, session reuse or scheduled execution.
+// Manual checks and opt-in scheduled review. No generation on read or save.
 public with sharing class M07Coach {
     public class CoachException extends Exception {}
     private static final String AGENT_NAME = 'M07_Daily_Coach';
@@ -35,13 +35,21 @@ public with sharing class M07Coach {
         M07CoachEmail.deliver(facts,review(facts),true);
     }
 
-    private static List<String> review(M07CoachFacts facts){
+    private static List<String> review(M07CoachFacts facts){return invokeReview(facts.prompt());}
+    public static String dailyReview(Date dt,String contextJson){
+        requireAccess();
+        M07CoachFacts facts=M07CoachFacts.forDay(dt);
+        List<String> lines=invokeReview(facts.prompt()+'\nRecorded context: '+contextJson+
+            '\nUse everyday language. Mention a specific strength and why it matters. If low morning energy and short sleep were both logged, gently acknowledge possible tiredness without diagnosing. Suggest one realistic step tied to the data.');
+        return 'What went well\n'+lines[0]+'\n\nWhat to notice\n'+lines[1]+'\n\nToday’s small step\n'+lines[2];
+    }
+    private static List<String> invokeReview(String promptText){
         if(Test.isRunningTest()) return parseReply(replyForTest);
         Object raw;
         try {
             Invocable.Action request = Invocable.Action.createCustomAction(
                 'generateAiAgentResponse',null,AGENT_NAME,'1.0.0');
-            request.setInvocationParameter('userMessage',facts.prompt());
+            request.setInvocationParameter('userMessage',promptText);
             List<Invocable.Action.Result> answers = request.invoke();
             if(answers==null || answers.size()!=1 || !answers[0].isSuccess()){
                 throw new CoachException('M07_AGENT_REJECTED: verify agent access, activation and usage limits.');

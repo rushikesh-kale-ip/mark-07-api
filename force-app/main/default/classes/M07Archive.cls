@@ -2,14 +2,14 @@ public with sharing class M07Archive {
     // One indexed day per profile. Archive writes never share a transaction with normal DML.
     @TestVisible private static Boolean forbidRead=false;
     @TestVisible private static Map<String,Mark07_Archive__b> fake=new Map<String,Mark07_Archive__b>();
-    public static final String FIELDS='Id,Profile__c,External_Key__c,Record_Date__c,Calculation_Version__c,Time_Zone__c,Revision__c,Last_Request_Id__c,Last_Request_Hash__c,Inputs_JSON__c,Scores_JSON__c,XP_JSON__c,Tasks_JSON__c,Achievements_JSON__c,Financial_JSON__c,Daily_XP__c,Saved_Amount__c,Daily_Strain__c,Finalized__c,Work_Logged__c,Work_Excluded__c,Activity_JSON__c';
+    public static final String FIELDS='Id,Profile__c,External_Key__c,Record_Date__c,Calculation_Version__c,Time_Zone__c,Revision__c,Last_Request_Id__c,Last_Request_Hash__c,Inputs_JSON__c,Scores_JSON__c,XP_JSON__c,Tasks_JSON__c,Achievements_JSON__c,Financial_JSON__c,Daily_XP__c,Saved_Amount__c,Daily_Strain__c,Finalized__c,Work_Logged__c,Work_Excluded__c,Activity_JSON__c,AI_Summary__c';
     public static Mark07_Archive__b encode(Mark07_History__c h){
         Mark07_History__c summary=new Mark07_History__c(Record_Date__c=h.Record_Date__c,Daily_XP__c=h.Daily_XP__c,
             Daily_Strain__c=h.Daily_Strain__c,Saved_Amount__c=h.Saved_Amount__c,Finalized__c=h.Finalized__c,
             Work_Logged__c=h.Work_Logged__c,Work_Excluded__c=h.Work_Excluded__c);
         Mark07_History__c detail=new Mark07_History__c(Profile__c=h.Profile__c,External_Key__c=h.External_Key__c,
             Calculation_Version__c=h.Calculation_Version__c,Time_Zone__c=h.Time_Zone__c,Revision__c=h.Revision__c,
-            Last_Request_Id__c=h.Last_Request_Id__c,Last_Request_Hash__c=h.Last_Request_Hash__c);
+            AI_Summary__c=(String)h.getPopulatedFieldsAsMap().get('AI_Summary__c'),Last_Request_Id__c=h.Last_Request_Id__c,Last_Request_Hash__c=h.Last_Request_Hash__c);
         return new Mark07_Archive__b(Person__c=String.valueOf(h.Profile__c),Day_Key__c=String.valueOf(h.Record_Date__c),
             Summary__c=JSON.serialize(summary),Detail__c=JSON.serialize(detail),Inputs__c=h.Inputs_JSON__c,
             Scores__c=h.Scores_JSON__c,Tasks__c=h.Tasks_JSON__c,Activity__c=h.Activity_JSON__c,

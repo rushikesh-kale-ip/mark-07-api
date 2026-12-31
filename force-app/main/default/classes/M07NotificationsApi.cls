@@ -23,7 +23,7 @@ global with sharing class M07NotificationsApi {
                 // The inbox needs the linked profile ID, never the push token.
                 Id pid=M07Api.profile(false).Id;
                 Integer pageLimit=200;
-                List<Mark07_Action__c> rows=[SELECT Id,Name,Due_Date__c,CreatedDate
+                List<Mark07_Action__c> rows=[SELECT Id,Name,Due_Date__c,CreatedDate,Details__c
                     FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification'
                     WITH USER_MODE ORDER BY CreatedDate DESC,Id DESC LIMIT :pageLimit];
                 Integer total=rows.size();
@@ -72,6 +72,10 @@ global with sharing class M07NotificationsApi {
     @HttpPost global static void testPush(){
         headers();
         try{
+            if(suffix()=='telegram'){
+                if(!M07Notify.telegram('MARK 07 · Telegram test')){error('Telegram unavailable. Check owner and credentials.');return;}
+                result(new Map<String,Object>{'accepted'=>true});return;
+            }
             M07Api.require(suffix()=='','Unknown notification endpoint');
             Mark07_Profile__c p=linked();
             String status=M07Notify.pushStatus(p.Push_Token__c,'MARK 07','Notifications are connected.','/notification-settings','m07-test-'+System.now().getTime());

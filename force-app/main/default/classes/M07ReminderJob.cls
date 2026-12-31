@@ -1,5 +1,5 @@
 public with sharing class M07ReminderJob implements Queueable,Database.AllowsCallouts {
-    @TestVisible private static List<String> slots(String text){
+    public static List<String> slots(String text){
         List<String> result=new List<String>();
         if(String.isBlank(text))return result;
         Integer pos=0;
@@ -19,11 +19,25 @@ public with sharing class M07ReminderJob implements Queueable,Database.AllowsCal
     private static String hourText(Integer h){return h<10?'0'+h:String.valueOf(h);}
     private static String clock(Integer h){return String.valueOf(Math.mod(h+11,12)+1)+(h<12?' AM':' PM');}
     public void execute(QueueableContext context){
-        runAt(System.now());
+        Datetime stamp=System.now();
+        if(stamp.format('HH','Asia/Kolkata')=='09'){
+            Id pid=M07Api.profile(false).Id;
+            if(M07Studio.getSettings(pid).coach==true){
+                try{M07Studio.generate(pid,Date.valueOf(stamp.format('yyyy-MM-dd','Asia/Kolkata')).addDays(-1));}
+                catch(Exception e){System.debug(LoggingLevel.WARN,'MARK 07 coach unavailable: '+e.getTypeName());}
+                System.enqueueJob(new M07Delivery());return;
+            }
+        }
+        runAt(stamp);
     }
-    @TestVisible private static void runAt(Datetime now){
+    public static void runAt(Datetime now){
         Id pid=M07Api.profile(false).Id;
         Mark07_Profile__c p=[SELECT Id,Push_Token__c,Push_Last_Slot__c FROM Mark07_Profile__c WHERE Id=:pid];
+        M07Studio.Settings prefs=M07Studio.getSettings(pid);
+        if(prefs.enabled!=null){
+            if(prefs.enabled)M07Delivery.run(p,now,prefs);
+            return;
+        }
         Date today=now.date();
         Integer hour=now.hour();
         if(hour<9||hour>21)return;
