@@ -89,13 +89,14 @@ global with sharing class M07NotepadApi {
             throw e;
         }
     }
-    private static Boolean matches(Mark07_Note__c n,String q){
-        return String.isBlank(q) || n.Name.containsIgnoreCase(q) || (n.Body__c!=null && n.Body__c.containsIgnoreCase(q));
+    private static Boolean matches(Mark07_Note__c n,String q,Boolean titleOnly){
+        return String.isBlank(q) || n.Name.containsIgnoreCase(q) || (!titleOnly && n.Body__c!=null && n.Body__c.containsIgnoreCase(q));
     }
     // Bounded pages keep the long text out of list responses and the search term out of URLs.
     private static Object search(Id pid,Map<String,Object> args){
         String q=M07Api.str(args.get('q')), cursorKey=M07Api.str(args.get('cursor'));
         M07Api.require(q==null || q.length()<=128,'Search is limited to 128 characters');
+        Boolean titleOnly=args.get('titleOnly')==true;
         Boolean archived=cursorKey!=null && cursorKey.startsWith('b');
         String k=String.isEmpty(cursorKey)?null:cursorKey.substring(1);
         M07Api.require(cursorKey==null || (archived && (k=='' || validKey(k))) || (cursorKey.startsWith('l') && validKey(k)),'Invalid cursor');
@@ -112,7 +113,7 @@ global with sharing class M07NotepadApi {
                 soql+=' AND (LastModifiedDate<:stamp OR (LastModifiedDate=:stamp AND Id<:lastId))';
             }
             List<Mark07_Note__c> live=Database.query(soql+' ORDER BY LastModifiedDate DESC, Id DESC LIMIT 5');
-            for(Mark07_Note__c n:live)if(matches(n,q))items.add(noteView(n,false));
+            for(Mark07_Note__c n:live)if(matches(n,q,titleOnly))items.add(noteView(n,false));
             nextKey=live.size()==5?'l'+live[4].Note_Key__c:'b';
         }else{
             List<String> orderedKeys=M07NoteSync.archiveKeys(pid,k==''?null:k);
@@ -126,7 +127,7 @@ global with sharing class M07NotepadApi {
                 List<Mark07_NoteArchive__b> copies=M07NoteSync.read(pid,archiveKey,null,1);
                 if(!copies.isEmpty()){
                     Mark07_Note__c n=fromCopy(pid,copies[0]);
-                    if(matches(n,q))items.add(noteView(n,false));
+                    if(matches(n,q,titleOnly))items.add(noteView(n,false));
                 }
                 scanned++;
                 if(scanned==5)break;

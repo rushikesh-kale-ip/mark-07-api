@@ -19,16 +19,7 @@ public with sharing class M07ReminderJob implements Queueable,Database.AllowsCal
     private static String hourText(Integer h){return h<10?'0'+h:String.valueOf(h);}
     private static String clock(Integer h){return String.valueOf(Math.mod(h+11,12)+1)+(h<12?' AM':' PM');}
     public void execute(QueueableContext context){
-        Datetime stamp=System.now();
-        if(stamp.format('HH','Asia/Kolkata')=='09'){
-            Id pid=M07Api.profile(false).Id;
-            if(M07Studio.getSettings(pid).coach==true){
-                try{M07Studio.generate(pid,Date.valueOf(stamp.format('yyyy-MM-dd','Asia/Kolkata')).addDays(-1));}
-                catch(Exception e){System.debug(LoggingLevel.WARN,'MARK 07 coach unavailable: '+e.getTypeName());}
-                System.enqueueJob(new M07Delivery());return;
-            }
-        }
-        runAt(stamp);
+        runAt(System.now());
     }
     public static void runAt(Datetime now){
         Id pid=M07Api.profile(false).Id;

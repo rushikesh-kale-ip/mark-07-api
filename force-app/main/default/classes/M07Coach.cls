@@ -65,7 +65,7 @@ public with sharing class M07Coach {
         }
          
 
-return parseReply(raw);
+        return parseReply(raw);
     }
 
     // Accommodate direct text and a serialized Agent API Text envelope. Fail closed on unexpected content.
@@ -94,12 +94,7 @@ if(String.isBlank(value)){
             if(lines.size()>=3)throw invalidReply();
             String prefix=labels[lines.size()]+'=';
             String clean=line.trim();
-            if (!clean.startsWith(prefix)) {
-    throw new CoachException(
-        'Expected: ' + prefix +
-        ' | Received: ' + clean
-    );
-}
+            if(!clean.startsWith(prefix))throw invalidReply();
             String sentence=clean.substring(prefix.length()).trim();
             if(sentence.length()<5 || sentence.length()>320 ||
                 sentence.contains('\\') || Pattern.compile('[0-9<>@:/]|[A-Za-z]\\.[A-Za-z]|\\p{Cntrl}').matcher(sentence).find()){

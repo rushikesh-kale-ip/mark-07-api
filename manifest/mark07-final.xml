@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>M07Coach</members>
+        <members>M07CoachEmail</members>
+        <members>M07Delivery</members>
+        <members>M07NotepadApi</members>
+        <members>M07NotepadTest</members>
+        <members>M07ReminderJob</members>
+        <members>M07Studio</members>
+        <members>M07StudioTest</members>
+        <members>M07V2Api</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>

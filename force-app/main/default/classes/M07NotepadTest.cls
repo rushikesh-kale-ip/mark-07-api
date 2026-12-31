@@ -49,6 +49,13 @@ private class M07NotepadTest {
         System.assertEquals(0,M07NoteSync.countCopies(pid));
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_Note__c]);
     }
+    @IsTest static void titleSearch(){
+        callNote('POST','',null,new Map<String,String>{'title'=>'Journal','text'=>'secretword'},200);
+        Map<String,Object> args=new Map<String,Object>{'q'=>'secretword','titleOnly'=>true};
+        System.assertEquals(0,((List<Object>)callNote('POST','search',null,args,200).get('items')).size());
+        args.put('q','Journal');
+        System.assertEquals(1,((List<Object>)callNote('POST','search',null,args,200).get('items')).size());
+    }
     @IsTest static void boundaries(){
         Map<String,String> data=new Map<String,String>{'title'=>' ','text'=>'abc'};
         callNote('POST','',null,data,400);

@@ -1,4 +1,4 @@
-// Advanced reminders run in a separate transaction after a Coach write.
+// Scheduled reminders only.
 public with sharing class M07Delivery implements Queueable,Database.AllowsCallouts {
     public void execute(QueueableContext ctx){M07ReminderJob.runAt(System.now());}
     public class Receipt {
@@ -6,7 +6,7 @@ public with sharing class M07Delivery implements Queueable,Database.AllowsCallou
         public Integer attempts;
     }
     private class Notice {
-        String kind,key,title,route,detail;
+        String kind,key,title,route;
         Date due;
         Mark07_Action__c plan;
         Notice(String typeName,String suffix,String message,String path,Date dt){
@@ -19,12 +19,8 @@ public with sharing class M07Delivery implements Queueable,Database.AllowsCallou
         Date tomorrow=dt.addDays(1),yesterday=dt.addDays(-1);
         Boolean complete=false,hasReview=false;
         String stamp=String.valueOf(dt);
-        for(Mark07_History__c h:[SELECT Record_Date__c,AI_Summary__c,Finalized__c,Achievements_JSON__c,Scores_JSON__c
+        for(Mark07_History__c h:[SELECT Record_Date__c,Finalized__c,Achievements_JSON__c,Scores_JSON__c
             FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c IN (:dt,:yesterday) ORDER BY Record_Date__c]){
-            if(h.Record_Date__c==yesterday && String.isNotBlank(h.AI_Summary__c)){
-                Notice coach=new Notice('summary',stamp,'Your daily review is ready','/ai-summary',yesterday);
-                coach.detail=h.AI_Summary__c;result.add(coach);
-            }
             if(h.Record_Date__c==dt){
                 complete=h.Finalized__c==true;
                 if(String.isNotBlank(h.Scores_JSON__c)){
@@ -120,7 +116,7 @@ byKey.put(n.key, receipt);
             String message=s.privateMode==false?n.title+' · '+String.valueOf(n.due):'Open MARK 07 for your update.';
             if(push && receipt.push!='ACCEPTED')receipt.push=M07Notify.pushStatus(device.Push_Token__c,'MARK 07',message,n.route,n.key);
             if(telegram && receipt.telegram!='ACCEPTED')
-                receipt.telegram=M07Notify.telegram(s.privateMode==false && n.detail!=null?n.detail:message)?'ACCEPTED':'FAILED';
+                receipt.telegram=M07Notify.telegram(message)?'ACCEPTED':'FAILED';
             if(n.plan!=null && (!push || receipt.push=='ACCEPTED') && (!telegram || receipt.telegram=='ACCEPTED'))finished.put(n.plan.Id,n.plan);
             sends++;
             if(sends>=6)break;

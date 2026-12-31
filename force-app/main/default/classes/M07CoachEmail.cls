@@ -52,21 +52,9 @@ public with sharing class M07CoachEmail {
             );
 
         for (Messaging.SendEmailResult res : results) {
-            if (res.isSuccess()) {
-                System.debug('MARK07: Email accepted successfully.');
-            } else {
-                for (Messaging.SendEmailError err : res.getErrors()) {
-                    System.debug(
-                        'MARK07 EMAIL ERROR: ' +
-                        err.getStatusCode() + ' - ' +
-                        err.getMessage()
-                    );
-                }
-                throw failed();
-            }
+            if (!res.isSuccess()) throw failed();
         }
     } catch (Exception e) {
-        System.debug('MARK07 EMAIL EXCEPTION: ' + e.getMessage());
         throw failed();
     }
 }

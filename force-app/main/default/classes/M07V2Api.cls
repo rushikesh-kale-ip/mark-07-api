@@ -10,9 +10,10 @@ global with sharing class M07V2Api {
         RestContext.response.addHeader('Cache-Control','private, no-store');
         Savepoint sp;
         try {
-            if(method!='GET')sp=Database.setSavepoint();
-            Mark07_Profile__c p=M07Api.profile(method!='GET');
             String uri=RestContext.request.requestURI.substringAfter('/mark07/v2/');
+            Boolean generate=method=='POST' && uri=='studio' && M07Api.param('op')=='generate';
+            if(method!='GET' && !generate)sp=Database.setSavepoint();
+            Mark07_Profile__c p=M07Api.profile(method!='GET' && !generate);
             Date today=Date.today();
             Object data;
             if(uri=='studio')data=M07Studio.handle(p,method,M07Api.param('op'));
@@ -46,7 +47,8 @@ global with sharing class M07V2Api {
             }else M07Api.require(false,'Unsupported route or method');
             if(sp!=null){Database.releaseSavepoint(sp);sp=null;}
             M07Api.send(200,new Map<String,Object>{'ok'=>true,'data'=>data});
-         }catch(M07Coach.CoachException e){rollback(sp);fail(403,'Coach permission required');}
+         }catch(M07Coach.CoachException e){rollback(sp);if(e.getMessage().startsWith('M07_ACCESS'))fail(403,'Coach permission required');else fail(400,'AI review unavailable. Please retry later.');}
+        catch(M07CoachFacts.FactsException e){rollback(sp);fail(400,'No finalized review scores for this date.');}
         catch(M07V2Store.ConflictException  e){rollback(sp);fail(409,e.getMessage());}
         catch(M07Api.ApiException e){rollback(sp);fail(400,e.getMessage());}
         catch(M07Engine.BadInputException e){rollback(sp);fail(409,e.getMessage());}

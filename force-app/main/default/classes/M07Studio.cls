@@ -77,7 +77,7 @@ public with sharing class M07Studio {
         if(method=='PUT'){
             Settings prefs=(Settings)JSON.deserializeStrict(JSON.serialize(M07Api.body()),Settings.class);
             validate(prefs,M07Daily.context(p).rules);
-            if(prefs.coach==true)M07Api.require(Test.isRunningTest()||FeatureManagement.checkPermission('M07_Use_Coach'),'Assign the Coach permission first');
+            prefs.coach=false; // Retained for compatibility with existing saved settings.
             update new Mark07_Profile__c(Id=pid,Studio_Settings__c=JSON.serialize(prefs));
             cache.put(pid,prefs);
             return true;
@@ -105,38 +105,36 @@ public with sharing class M07Studio {
             Database.insert(plan,AccessLevel.USER_MODE);return 'created';
         }
         if(op=='restore')return M07V2Store.restoreDay(p,input);
-        M07Api.require(op=='email','Invalid operation');
-        M07Coach.requireAccess();
-        Date dt=M07Api.day((String)input.get('date'));
-        String report=(String)M07V2Store.readDay(p,dt).get('aiSummary');
-        M07Api.require(!String.isBlank(report),'No saved review');
-        Messaging.SingleEmailMessage mail=new Messaging.SingleEmailMessage();
-        mail.setTargetObjectId(UserInfo.getUserId());mail.setSaveAsActivity(false);mail.setUseSignature(false);
-        mail.setSubject('MARK 07 | Daily review | '+String.valueOf(dt));mail.setPlainTextBody(report);
-        Messaging.SendEmailResult[] results=Messaging.sendEmail(new Messaging.SingleEmailMessage[]{mail},false);
-        M07Api.require(results[0].isSuccess(),'Salesforce rejected email. Check limits and sender.');
-        return true;
+        if(op=='generate'){
+            M07Coach.requireAccess();
+            Date reviewDay=M07Api.day((String)input.get('date'));
+            M07Api.require(reviewDay<=Date.today(),'Future date');
+            String existing=(String)M07V2Store.readDay(p,reviewDay).get('aiSummary');
+            if(String.isNotBlank(existing))return existing;
+            String generated=generate(pid,reviewDay);
+            M07Api.require(String.isNotBlank(generated),'No saved review. Finalize the recorded day or retry after edits.');
+            return generated;
+        }
+        M07Api.require(false,'Invalid operation');
+        return null;
     }
-    public static void generate(Id pid,Date dt){
+    public static String generate(Id pid,Date dt){
         M07Api.require(pid==M07Api.profile(false).Id,'Profile mismatch');
         List<Mark07_History__c> rows=[SELECT Id,Revision__c,AI_Summary__c,Scores_JSON__c,Achievements_JSON__c
             FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c=:dt WITH USER_MODE LIMIT 2];
-        if(rows.size()!=1||String.isNotBlank(rows[0].AI_Summary__c))return;
+        if(rows.size()!=1)return null;
+        M07Coach.requireAccess();
+        if(String.isNotBlank(rows[0].AI_Summary__c))return rows[0].AI_Summary__c;
         Mark07_History__c h=rows[0];
         M07V2Engine.Result day=M07V2Store.resultOf(h);
         Map<String,Object> facts=new Map<String,Object>();
-        for(String k:new List<String>{'sleepHours','health.morningEnergy','health.sleepQuality','finance.impulse'}){
+        for(String k:new List<String>{'sleepHours','health.morningEnergy'}){
             Object val=day.series.get(k);
             if(val!=null && Pattern.matches('[0-9.]{1,6}',String.valueOf(val)))facts.put(k,val);
         }
-        if(h.Achievements_JSON__c!=null)facts.put('unlocks',((List<Object>)JSON.deserializeUntyped(h.Achievements_JSON__c)).size());
-        List<Mark07_Phase__c> phases=[SELECT Start_Date__c FROM Mark07_Phase__c WHERE Profile__c=:pid
-            AND Status__c='Active' AND Start_Date__c<=:dt AND (End_Date__c=null OR End_Date__c>=:dt)
-            WITH USER_MODE ORDER BY Start_Date__c DESC LIMIT 1];
-        if(!phases.isEmpty())facts.put('phaseDay',phases[0].Start_Date__c.daysBetween(dt)+1);
         facts.put('openPrioritiesNow',[SELECT COUNT() FROM Mark07_Action__c WHERE Profile__c=:pid
             AND Priority__c='P1' AND Type__c IN ('Task','Long Term Task') AND Status__c='Open' WITH USER_MODE]);
-        String report=M07Coach.dailyReview(dt,JSON.serialize(facts));
+        String report=M07Coach.dailyReview(dt,null);
         if(facts.containsKey('sleepHours') && facts.containsKey('health.morningEnergy')){
             report+='\n\nSleep and energy\nYou logged '+String.valueOf(facts.get('sleepHours'))+' hours in bed and morning energy of '+
                 String.valueOf(facts.get('health.morningEnergy'))+' out of 5.';
@@ -149,5 +147,6 @@ public with sharing class M07Studio {
         if(locked.Revision__c==h.Revision__c && String.isBlank(locked.AI_Summary__c)){
             locked.AI_Summary__c=report;update locked;
         }
+        return locked.AI_Summary__c;
     }
 }
