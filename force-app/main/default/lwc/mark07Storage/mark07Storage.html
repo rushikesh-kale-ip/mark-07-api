@@ -1,110 +1,131 @@
 <template>
-    <lightning-card title="MARK 07 · Storage management" icon-name="standard:database">
-        <div class="workspace">
-            <div class="toolbar">
-                <template lwc:if={lastRefresh}>
-                    <span class="muted">Updated <lightning-formatted-date-time value={lastRefresh} hour="2-digit" minute="2-digit" hour12></lightning-formatted-date-time></span>
-                </template>
-                <lightning-button label="Refresh" icon-name="utility:refresh" onclick={refresh} disabled={busy}></lightning-button>
-            </div>
-            <template lwc:if={busy}>
-                <div class="busy-state" role="status"><lightning-spinner alternative-text="Working on storage" size="small"></lightning-spinner><span>Working…</span></div>
-            </template>
-            <template lwc:if={readError}>
-                <p class="feedback feedback-error" role="alert">Live status unavailable: {readError}</p>
-            </template>
-            <template lwc:if={message}>
-                <p class={feedbackClass} role="status">{message}</p>
-            </template>
-            <section class="storage-usage">
-                <div class="metric-header"><h2>Org data storage</h2><strong class={usageClass}>{usageLabel}</strong></div>
-                <template lwc:if={usageAvailable}>
-                    <lightning-progress-bar value={progressValue} size="large"></lightning-progress-bar>
-                </template>
-                <p class="muted">Org-wide regular data storage · Salesforce reports whole MB.</p>
-                <div class="estimate">
-                    <span class="muted">MARK 07 estimate · {regularRecordsLabel} regular records (including profile) · ~2 KB per record</span>
-                    <strong>{estimatedStorageLabel}</strong>
-                </div>
-            </section>
-            <div class="metrics">
-                <section class="metric metric-daily">
-                    <span class="metric-icon"><lightning-icon icon-name="utility:dayview" size="small" alternative-text="Daily"></lightning-icon></span>
-                    <h2>Daily records</h2>
-                    <strong>{dailyTotal}</strong>
-                    <p>{dailyEligible} age-eligible · 7 days</p>
-                </section>
-                <section class="metric metric-history">
-                    <span class="metric-icon"><lightning-icon icon-name="utility:clock" size="small" alternative-text="History"></lightning-icon></span>
-                    <h2>History records</h2>
-                    <strong>{historyTotal}</strong>
-                    <p>{historyEligible} age-eligible · 30 days</p>
-                </section>
-                <section class="metric metric-archive">
-                    <span class="metric-icon"><lightning-icon icon-name="standard:database" size="small" alternative-text="Archive"></lightning-icon></span>
-                    <h2>Big Object copies</h2>
-                    <strong>{combinedLabel} / {archiveCapacityLabel}</strong>
-                    <p>History {archivedTotal} · Notes {noteArchived}</p>
-                    <p>Configured capacity · {archivePercentLabel}</p>
-                    <template lwc:if={archiveUsageAvailable}>
-                        <div class="archive-meter"><lightning-progress-bar value={archiveProgressValue} size="small"></lightning-progress-bar></div>
+    <div class="console">
+        <header class="top">
+            <div class="brand"><span class="mark">07</span><div><h1>MARK 07 <span>Control Panel</span></h1><p>Operations &amp; maintenance · IST</p></div></div>
+            <div class="top-actions"><span class="muted">Updated {updatedLabel}</span><button class="btn primary" onclick={refresh} disabled={busy}><lightning-icon icon-name="utility:refresh" size="xx-small" alternative-text=""></lightning-icon> Refresh</button></div>
+        </header>
+        <template lwc:if={busy}><div class="working" role="status"><span class="pulse"></span> Working…</div></template>
+        <template lwc:if={readError}><p class="feedback bad" role="alert">Record metrics unavailable: {readError}</p></template>
+        <template lwc:if={archiveError}><p class="feedback bad" role="alert">Archive metrics unavailable: {archiveError}</p></template>
+        <template lwc:if={monitorError}><p class="feedback bad" role="alert">Monitoring unavailable: {monitorError}</p></template>
+        <template lwc:if={message}><p class={feedbackClass} role="status">{message}</p></template>
+
+        <div class="overview">
+            <div class="summary"><lightning-icon icon-name="standard:database" size="x-small" alternative-text=""></lightning-icon><div><span>Live records</span><strong>{liveCountLabel}</strong></div></div>
+            <div class="summary"><lightning-icon icon-name="utility:archive" size="x-small" alternative-text=""></lightning-icon><div><span>Archive copies</span><strong>{combinedLabel}</strong></div></div>
+            <div class="summary"><lightning-icon icon-name="utility:sync" size="x-small" alternative-text=""></lightning-icon><div><span>Notes pending</span><strong>{pendingLabel}</strong></div></div>
+            <div class="summary"><lightning-icon icon-name="utility:notification" size="x-small" alternative-text=""></lightning-icon><div><span>Inbox notices</span><strong>{inboxLabel}</strong></div></div>
+        </div>
+        <div class="columns">
+            <section class="panel">
+                <div class="panel-title"><h2>Object inventory</h2><span class="chip">Current profile · no Profile row</span></div>
+                <div class="chart-label">Live records by object</div>
+                <div class="inventory-visual">
+                    <div class="donut-area">
+                        <div class="donut" style={liveDonutStyle} aria-hidden="true"><div class="donut-hole"><span>Total</span><strong>{liveCountLabel}</strong><small>Live records</small></div></div>
+                    </div>
+                    <div class="record-chart">
+                    <template for:each={liveRows} for:item="row">
+                        <div class="record-row" key={row.key}><span class="record-name"><i class="legend-dot" style={row.dotStyle}></i>{row.name}</span><div class="track"><div class={row.barClass} style={row.width}></div></div><strong>{row.label}</strong></div>
                     </template>
-                    <p>This profile only · + indicates a lower bound</p>
-                </section>
-                <section class="metric metric-action">
-                    <span class="metric-icon"><lightning-icon icon-name="utility:task" size="small" alternative-text="Action"></lightning-icon></span>
-                    <h2>Action records</h2>
-                    <strong>{actionTotal}</strong>
-                    <p>Tasks, goals, skills and other actions</p>
-                </section>
-                <section class="metric metric-knowledge">
-                    <span class="metric-icon"><lightning-icon icon-name="utility:note" size="small" alternative-text="Knowledge"></lightning-icon></span>
-                    <h2>Knowledge records</h2>
-                    <strong>{knowledgeTotal}</strong>
-                    <p>Notes, learning and affirmations</p>
-                </section>
-                <section class="metric metric-phase">
-                    <span class="metric-icon"><lightning-icon icon-name="utility:event" size="small" alternative-text="Phase"></lightning-icon></span>
-                    <h2>Phase records</h2>
-                    <strong>{phaseTotal}</strong>
-                    <p>Life phases</p>
-                </section>
-            </div>
-            <template lwc:if={archiveError}>
-                <p class="feedback feedback-error" role="alert">Archive count unavailable: {archiveError}</p>
-            </template>
-            <section class="section">
-                <div class="metric-header">
-                    <h2>Archive schedule</h2>
-                    <span class="pill">{scheduleState}</span>
+                    </div>
                 </div>
-                <template lwc:if={archiveData.nextRun}>
-                    <p>Next run: <lightning-formatted-date-time value={archiveData.nextRun} year="numeric" month="short" day="2-digit" hour="2-digit" minute="2-digit" hour12></lightning-formatted-date-time></p>
-                </template>
-                <template lwc:if={archiveData.previousRun}>
-                    <p>Previous run: <lightning-formatted-date-time value={archiveData.previousRun} year="numeric" month="short" day="2-digit" hour="2-digit" minute="2-digit" hour12></lightning-formatted-date-time></p>
-                </template>
-                <p class="muted">The job copies eligible History and retries pending note changes, including requested note deletions. This checks the standard MARK 07 job name. A scheduled run is not proof of successful backup.</p>
+                <div class="chart-label archive-label">Big Object copies</div>
+                <div class="record-chart">
+                    <template for:each={bigRows} for:item="row">
+                        <div class="record-row" key={row.key}><span class="record-name"><i class="legend-dot" style={row.dotStyle}></i>{row.name}</span><div class="track"><div class={row.barClass} style={row.width}></div></div><strong>{row.label}</strong></div>
+                    </template>
+                </div>
+                <div class="meter-heading"><span>Configured Big Object capacity</span><strong>{combinedLabel} / {archiveCapacityLabel}</strong></div>
+                <template lwc:if={archiveUsageAvailable}><lightning-progress-bar value={archiveProgressValue} size="small"></lightning-progress-bar></template>
+                <p class="muted">{archivePercentLabel} · Profile copies vs configured org allocation, not actual org usage. + means at least 10,000; — means unavailable. Each chart has its own count scale.</p>
             </section>
-            <section class="section">
-                <div class="metric-header"><h2>Safe cleanup</h2><span class="pill">{verifiedLabel}</span></div>
-                <div class="steps">
-                    <div class="step"><div><h3>Notepad · {noteTotal} live rows</h3><p>{pendingLabel} pending, including removals. Refresh after the job completes.</p></div><lightning-button label="Sync notes" onclick={retryNotes} disabled={notesDisabled}></lightning-button></div>
-                    <div class="step"><div><h3>1. Archive History</h3><p>Copy up to {archiveBatch} oldest eligible days and retry pending notes.</p></div><lightning-button label="Archive batch" variant="brand" onclick={archive} disabled={archiveDisabled}></lightning-button></div>
-                    <div class="step"><div><h3>2. Clean Daily</h3><p>Remove up to {dailyBatch} eligible Daily records with matching History.</p></div><lightning-button label="Delete Daily" variant="destructive-text" onclick={daily} disabled={dailyDisabled}></lightning-button></div>
-                    <div class="step"><div><h3>3. Verify archive</h3><p>Compare full snapshots; matching Daily rows must already be cleaned.</p></div><lightning-button label="Verify batch" onclick={verify} disabled={archiveDisabled}></lightning-button></div>
-                    <div class="step"><div><h3>4. Clean History</h3><p>Delete only after Salesforce re-verifies the oldest batch.</p></div><lightning-button label="Delete History" variant="destructive-text" onclick={history} disabled={locked}></lightning-button></div>
-                </div>
-                <p class="muted">Archived copies can overlap live History. Counts do not add up to unique days.</p>
-            </section>
-            <section class="section">
-                <h2>Restore archived day</h2>
-                <div class="restore">
-                    <lightning-input type="date" label="Archived date" value={day} max={data.historyCutoff} onchange={choose} disabled={busy}></lightning-input>
-                    <lightning-button label="Restore to History" icon-name="utility:undo" onclick={restore} disabled={restoreDisabled}></lightning-button>
-                </div>
-                <p class="muted">Restores a copy to live History. Existing dates are not overwritten.</p>
+            <section class="panel">
+                <div class="panel-title"><h2>Salesforce resources</h2><span class="chip">Org-wide</span></div>
+                <template lwc:if={limitsAvailable}>
+                    <div class="resource-grid">
+                        <template for:each={keyLimits} for:item="limit">
+                            <div class="resource" key={limit.key}>
+                                <div class="resource-top"><span>{limit.title}</span><strong>{limit.percent}</strong></div>
+                                <div class="resource-value">{limit.used}<span> / {limit.max}</span></div>
+                                <div class="track"><div class={limit.fillClass} style={limit.width}></div></div>
+                                <small>{limit.left} remaining</small>
+                            </div>
+                        </template>
+                    </div>
+                    <button class="btn ghost wide" onclick={toggleLimits}>{limitsToggleLabel}</button>
+                </template>
+                <template lwc:else><p class="muted">Org limits unavailable from Salesforce.</p></template>
+                <p class="muted">Near-real-time values from OrgLimits; Agentforce quotas may not be exposed here.</p>
             </section>
         </div>
-    </lightning-card>
+        <template lwc:if={showAllLimits}>
+            <section class="panel">
+                <div class="panel-title"><h2>All reported org limits</h2><input type="search" class="input" placeholder="Filter resources" aria-label="Filter org limits" value={limitQuery} oninput={searchLimits}/></div>
+                <div class="table-scroll"><table><thead><tr><th>Resource</th><th>Consumed</th><th>Limit</th><th>Remaining</th><th>Usage</th></tr></thead><tbody>
+                    <template for:each={filteredLimits} for:item="limit"><tr key={limit.key}><td>{limit.name}</td><td>{limit.used}</td><td>{limit.max}</td><td>{limit.left}</td><td><div class="table-meter"><div class="track"><div class={limit.fillClass} style={limit.width}></div></div><span>{limit.percent}</span></div></td></tr></template>
+                </tbody></table></div>
+            </section>
+        </template>
+        <section class="panel">
+            <div class="panel-title"><h2>Service connections</h2><span class="chip">Reminders: {reminderLabel}</span></div>
+            <div class="services">
+                <template for:each={serviceRows} for:item="service">
+                    <div class="service" key={service.key}>
+                        <div class="service-head"><h3>{service.name}</h3><span class={service.chipClass}>{service.label}</span></div>
+                        <p>{service.detail}</p><p class="muted">{service.checked}</p>
+                        <button class="btn primary service-test" data-service={service.key} onclick={checkService} disabled={busy}>{service.button}</button>
+                    </div>
+                </template>
+            </div>
+            <p class="muted">Manual tests send real notifications or use an AI generation. Accepted means the provider accepted the request, not that a device displayed it. Tests do not save an AI review. Latest live review scans the most recent 30 History rows.</p>
+        </section>
+        <div class="columns jobs-columns">
+            <section class="panel">
+                <div class="panel-title"><h2>Scheduled activity</h2><span class="chip">MARK 07 · your jobs</span></div>
+                <template lwc:if={schedulesUnavailable}><p class="muted">Schedule information unavailable.</p></template>
+                <template lwc:elseif={hasSchedules}>
+                    <div class="table-scroll"><table><thead><tr><th>Job / state</th><th>Last run (IST)</th><th>Next run (IST)</th></tr></thead><tbody>
+                        <template for:each={scheduleRows} for:item="job"><tr key={job.key}><td><strong>{job.name}</strong><div class="cell-meta"><span class={job.stateClass}>{job.state}</span><small>{job.runs} fires</small></div></td><td>{job.last}</td><td>{job.next}</td></tr></template>
+                    </tbody></table></div>
+                </template>
+                <template lwc:else><p class="muted">No matching MARK07 scheduled jobs found for this user.</p></template>
+                <p class="muted">Archive and reminder schedules use their configured schedule; AI reviews are manual. A fired schedule is not proof of successful execution.</p>
+            </section>
+            <section class="panel">
+                <div class="panel-title"><h2>Async Apex executions</h2><span class="chip">{recentJobSummary}</span></div>
+                <template lwc:if={jobsUnavailable}><p class="muted">Apex job information unavailable.</p></template>
+                <template lwc:elseif={hasJobs}>
+                    <div class="table-scroll job-scroll"><table><thead><tr><th>Class / type</th><th>Status / errors</th><th>Submitted (IST)</th><th>Completed (IST)</th></tr></thead><tbody>
+                        <template for:each={jobRows} for:item="job"><tr key={job.key}><td><strong>{job.name}</strong><div class="cell-meta"><small>{job.type} · {job.progress}</small></div></td><td><span class={job.stateClass}>{job.state}</span><div class="cell-meta">{job.errors} errors</div></td><td>{job.started}</td><td>{job.ended}</td></tr></template>
+                    </tbody></table></div>
+                </template>
+                <template lwc:else><p class="muted">No recent MARK 07 Apex jobs found.</p></template>
+                <p class="muted">Most recent 40 executions for this user, including queueables, scheduled Apex and batch jobs.</p>
+            </section>
+        </div>
+        <section class="panel">
+            <div class="panel-title"><h2>Quick fix &amp; secure configuration</h2><span class="chip">Salesforce Setup</span></div>
+            <div class="quick-links">
+                <a href="/lightning/setup/NamedCredential/home" target="_blank" rel="noopener noreferrer"><lightning-icon icon-name="utility:lock" size="x-small" alternative-text=""></lightning-icon><span>Named credentials<small>Telegram / Firebase endpoints</small></span><span class="arrow">↗</span></a>
+                <a href="/lightning/setup/NamedCredential/home" target="_blank" rel="noopener noreferrer"><lightning-icon icon-name="utility:key" size="x-small" alternative-text=""></lightning-icon><span>External credentials<small>External Credentials tab / rotate secrets</small></span><span class="arrow">↗</span></a>
+                <a href="/lightning/setup/ExternalStrings/home" target="_blank" rel="noopener noreferrer"><lightning-icon icon-name="utility:settings" size="x-small" alternative-text=""></lightning-icon><span>Custom labels<small>Owner / chat / Firebase project</small></span><span class="arrow">↗</span></a>
+                <a href="/lightning/setup/PermSets/home" target="_blank" rel="noopener noreferrer"><lightning-icon icon-name="utility:shield" size="x-small" alternative-text=""></lightning-icon><span>Permission sets<small>Agent and credential access</small></span><span class="arrow">↗</span></a>
+            </div>
+            <p class="muted">For an expired PWA token, disable and re-enable notifications in the PWA on your device, then send a test here. Secrets and device tokens are never displayed in this panel.</p>
+        </section>
+        <section class="panel">
+            <div class="panel-title"><h2>Archive &amp; maintenance</h2><span class={verifiedClass}>{verifiedLabel}</span></div>
+            <div class="archive-stats"><span>Daily age-eligible <strong>{dailyEligible}</strong></span><span>History age-eligible <strong>{historyEligible}</strong></span><span>Note sync pending <strong>{pendingLabel}</strong></span></div>
+            <div class="maintenance-list">
+                <div class="step"><div><h3>Sync Notepad</h3><p>Mirror pending changes and removals.</p></div><button class="btn success" onclick={retryNotes} disabled={notesDisabled}>Sync notes</button></div>
+                <div class="step"><div><h3>1 · Archive History</h3><p>Copy up to {archiveBatch} eligible days (30+ days old).</p></div><button class="btn primary" onclick={archive} disabled={archiveDisabled}>Archive batch</button></div>
+                <div class="step"><div><h3>2 · Clean Daily</h3><p>Up to {dailyBatch} matching Daily snapshots (7+ days old).</p></div><button class="btn destructive" onclick={daily} disabled={dailyDisabled}>Delete Daily</button></div>
+                <div class="step"><div><h3>3 · Verify archive</h3><p>Compare exact snapshots; removes no records.</p></div><button class="btn success" onclick={verify} disabled={archiveDisabled}>Verify batch</button></div>
+                <div class="step"><div><h3>4 · Clean History</h3><p>Deletes only after successful verification and confirmation.</p></div><button class="btn destructive" onclick={history} disabled={locked}>Delete History</button></div>
+            </div>
+            <div class="restore"><div><h3>Restore archived day</h3><p class="muted">Insert-only; never overwrites a live date.</p></div><input type="date" class="input" aria-label="Archived date" value={day} max={data.historyCutoff} onchange={choose} disabled={busy}/><button class="btn" onclick={restore} disabled={restoreDisabled}>Restore day</button></div>
+            <p class="muted">Archived copies may overlap live History. These copies remain inside this org; use separate encrypted exports for disaster recovery.</p>
+        </section>
+    </div>
 </template>

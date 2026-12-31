@@ -96,10 +96,14 @@ public with sharing class M07CoachFacts {
         return summarize(d,xpValue,days,false);
     }
 
-    public String prompt(){
-        return 'MARK07_REVIEW\nUse the MARK 07 article. Reply with three lines starting KEEP=, NOTICE= and NEXT=. '+
-            'Only compare metrics that have a priorMean. No numbers or links in the response.\n'+
-            JSON.serialize(new Map<String,Object>{'day'=>day,'sample'=>sample,'current'=>current,'dailyXP'=>dailyXP,
-                'priorMean'=>priorMean,'priorCount'=>priorCount});
-    }
+    public String prompt() {
+    return 'MARK07_REVIEW\n' +
+        '{"day":' + JSON.serialize(day) +
+        ',"current":' + JSON.serialize(current) +
+        ',"dailyXP":' + JSON.serialize(dailyXP) +
+        ',"sample":' + JSON.serialize(sample) +
+        ',"priorMean":' + JSON.serialize(priorMean) +
+        ',"priorCount":' + JSON.serialize(priorCount) +
+        '}';
+}
 }
