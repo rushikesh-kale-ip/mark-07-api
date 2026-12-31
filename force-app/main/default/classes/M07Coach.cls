@@ -36,13 +36,16 @@ public with sharing class M07Coach {
     }
 
     private static List<String> review(M07CoachFacts facts){return invokeReview(facts.prompt());}
-    public static String dailyReview(Date dt,String contextJson){
-        requireAccess();
-        M07CoachFacts facts=M07CoachFacts.forDay(dt);
-        List<String> lines=invokeReview(facts.prompt()+'\nRecorded context: '+contextJson+
-            '\nUse everyday language. Mention a specific strength and why it matters. If low morning energy and short sleep were both logged, gently acknowledge possible tiredness without diagnosing. Suggest one realistic step tied to the data.');
-        return 'What went well\n'+lines[0]+'\n\nWhat to notice\n'+lines[1]+'\n\nToday’s small step\n'+lines[2];
-    }
+    public static String dailyReview(Date dt, String contextJson) {
+    requireAccess();
+
+    M07CoachFacts facts = M07CoachFacts.forDay(dt);
+    List<String> lines = invokeReview(facts.prompt());
+
+    return 'What went well\n' + lines[0] +
+        '\n\nWhat to notice\n' + lines[1] +
+        '\n\nToday’s small step\n' + lines[2];
+}
     private static List<String> invokeReview(String promptText){
         if(Test.isRunningTest()) return parseReply(replyForTest);
         Object raw;
@@ -61,6 +64,7 @@ public with sharing class M07Coach {
             throw new CoachException('M07_AGENT_CALL: check the Employee agent, action version and permissions.');
         }
          
+
 return parseReply(raw);
     }
 
@@ -90,7 +94,12 @@ if(String.isBlank(value)){
             if(lines.size()>=3)throw invalidReply();
             String prefix=labels[lines.size()]+'=';
             String clean=line.trim();
-            if(!clean.startsWith(prefix))throw invalidReply();
+            if (!clean.startsWith(prefix)) {
+    throw new CoachException(
+        'Expected: ' + prefix +
+        ' | Received: ' + clean
+    );
+}
             String sentence=clean.substring(prefix.length()).trim();
             if(sentence.length()<5 || sentence.length()>320 ||
                 sentence.contains('\\') || Pattern.compile('[0-9<>@:/]|[A-Za-z]\\.[A-Za-z]|\\p{Cntrl}').matcher(sentence).find()){
