@@ -1,3 +1,4 @@
+import syncNotes from '@salesforce/apex/M07Storage.syncNotes';
 import { LightningElement, api } from 'lwc';
 import confirm from 'lightning/confirm';
 import status from '@salesforce/apex/M07Storage.status';
@@ -41,6 +42,17 @@ export default class Mark07Storage extends LightningElement {
     get archivedTotal() {
         return this.archiveData.days == null ? '—' : count(this.archiveData.days) + (this.archiveData.atLeast ? '+' : '');
     }
+    get noteTotal() { return count(this.data.notes); }
+    get noteArchived() { return count(this.archiveData.noteCopies) + (this.archiveData.noteLowerBound ? '+' : ''); }
+    get pendingLabel() { return count(this.data.pendingNotes); }
+    get notesDisabled() { return this.busy || !this.hasStatus || !positive(this.data.pendingNotes); }
+    retryNotes() { if (!this.notesDisabled) return this.run(syncNotes, 'Pending notes queued'); }
+    get lowerBound() { return this.archiveData.atLeast || this.archiveData.noteLowerBound; }
+    get combined() {
+        return validNumber(this.archiveData.days) && validNumber(this.archiveData.noteCopies)
+            ? Number(this.archiveData.days) + Number(this.archiveData.noteCopies) : null;
+    }
+    get combinedLabel() { return this.combined == null ? '—' : count(this.combined) + (this.lowerBound ? '+' : ''); }
     get verifiedLabel() { return this.checked ? `${this.checked} ready` : 'Not verified'; }
     get locked() { return this.busy || !this.hasStatus || !this.checked; }
     get dailyDisabled() { return this.busy || !this.hasStatus || !positive(this.data.dailyEligible); }
@@ -67,17 +79,17 @@ export default class Mark07Storage extends LightningElement {
         return validNumber(this.archiveCapacity) && Number(this.archiveCapacity) > 0 && Number.isInteger(Number(this.archiveCapacity));
     }
     get archiveUsageAvailable() {
-        return this.archiveCapacityAvailable && validNumber(this.archiveData.days);
+        return this.archiveCapacityAvailable && this.combined != null;
     }
     get archiveCapacityLabel() { return this.archiveCapacityAvailable ? count(this.archiveCapacity) : '—'; }
     get archiveUsagePercent() {
-        return this.archiveUsageAvailable ? Number(this.archiveData.days) / Number(this.archiveCapacity) * 100 : 0;
+        return this.archiveUsageAvailable ? this.combined / Number(this.archiveCapacity) * 100 : 0;
     }
     get archiveProgressValue() { return Math.max(0, Math.min(100, this.archiveUsagePercent)); }
     get archivePercentLabel() {
         if (!this.archiveUsageAvailable) return '—';
         const label = percentText(this.archiveUsagePercent);
-        return this.archiveData.atLeast ? `At least ${this.archiveUsagePercent.toLocaleString(undefined, { maximumFractionDigits: 6 })}%` : label;
+        return this.lowerBound ? `At least ${this.archiveUsagePercent.toLocaleString(undefined, { maximumFractionDigits: 6 })}%` : label;
     }
     get feedbackClass() { return this.actionError ? 'feedback feedback-error' : 'feedback'; }
     get scheduleState() { return this.archiveData.scheduleState || 'Unavailable'; }
@@ -87,7 +99,18 @@ export default class Mark07Storage extends LightningElement {
     connectedCallback() { this.refresh(); }
     refresh() { return this.run(); }
     choose(event) { this.day = event.target.value; }
-    archive() { if (!this.archiveDisabled) return this.run(archive, 'Archive copies written'); }
+    archive() {
+        if (this.archiveDisabled) return;
+        // Isolate the Big Object DML and the note queue request in separate transactions.
+        return this.run(async () => {
+            const written = await archive();
+            if (positive(this.data.pendingNotes)) {
+                try { await syncNotes(); }
+                catch { throw new Error('History copies written. Retry pending notes with Sync notes.'); }
+            }
+            return written;
+        }, 'History copies written');
+    }
     verify() { if (!this.archiveDisabled) return this.run(verify, 'Archive batch verified'); }
     restore() {
         if (this.restoreDisabled) return;

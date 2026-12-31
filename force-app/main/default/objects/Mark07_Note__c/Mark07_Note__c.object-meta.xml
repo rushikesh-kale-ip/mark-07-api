@@ -1,0 +1,4 @@
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+<deploymentStatus>Deployed</deploymentStatus>
+<label>MARK 07 Note</label><nameField><label>Title</label><type>Text</type></nameField><pluralLabel>MARK 07 Notes</pluralLabel><sharingModel>Private</sharingModel>
+</CustomObject>

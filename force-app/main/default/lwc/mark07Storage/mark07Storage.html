@@ -42,13 +42,14 @@
                 </section>
                 <section class="metric metric-archive">
                     <span class="metric-icon"><lightning-icon icon-name="standard:database" size="small" alternative-text="Archive"></lightning-icon></span>
-                    <h2>Archived days</h2>
-                    <strong>{archivedTotal}</strong>
-                    <p>of {archiveCapacityLabel} configured records · {archivePercentLabel}</p>
+                    <h2>Big Object copies</h2>
+                    <strong>{combinedLabel} / {archiveCapacityLabel}</strong>
+                    <p>History {archivedTotal} · Notes {noteArchived}</p>
+                    <p>Configured capacity · {archivePercentLabel}</p>
                     <template lwc:if={archiveUsageAvailable}>
                         <div class="archive-meter"><lightning-progress-bar value={archiveProgressValue} size="small"></lightning-progress-bar></div>
                     </template>
-                    <p>My archived days, not org-wide usage</p>
+                    <p>This profile only · + indicates a lower bound</p>
                 </section>
                 <section class="metric metric-action">
                     <span class="metric-icon"><lightning-icon icon-name="utility:task" size="small" alternative-text="Action"></lightning-icon></span>
@@ -83,12 +84,13 @@
                 <template lwc:if={archiveData.previousRun}>
                     <p>Previous run: <lightning-formatted-date-time value={archiveData.previousRun} year="numeric" month="short" day="2-digit" hour="2-digit" minute="2-digit" hour12></lightning-formatted-date-time></p>
                 </template>
-                <p class="muted">The scheduled job copies eligible History only. It does not delete data. This checks the standard MARK 07 job name. A scheduled run is not proof of successful backup.</p>
+                <p class="muted">The job copies eligible History and retries pending note changes, including requested note deletions. This checks the standard MARK 07 job name. A scheduled run is not proof of successful backup.</p>
             </section>
             <section class="section">
                 <div class="metric-header"><h2>Safe cleanup</h2><span class="pill">{verifiedLabel}</span></div>
                 <div class="steps">
-                    <div class="step"><div><h3>1. Archive History</h3><p>Copy up to {archiveBatch} oldest eligible days.</p></div><lightning-button label="Archive batch" variant="brand" onclick={archive} disabled={archiveDisabled}></lightning-button></div>
+                    <div class="step"><div><h3>Notepad · {noteTotal} live rows</h3><p>{pendingLabel} pending, including removals. Refresh after the job completes.</p></div><lightning-button label="Sync notes" onclick={retryNotes} disabled={notesDisabled}></lightning-button></div>
+                    <div class="step"><div><h3>1. Archive History</h3><p>Copy up to {archiveBatch} oldest eligible days and retry pending notes.</p></div><lightning-button label="Archive batch" variant="brand" onclick={archive} disabled={archiveDisabled}></lightning-button></div>
                     <div class="step"><div><h3>2. Clean Daily</h3><p>Remove up to {dailyBatch} eligible Daily records with matching History.</p></div><lightning-button label="Delete Daily" variant="destructive-text" onclick={daily} disabled={dailyDisabled}></lightning-button></div>
                     <div class="step"><div><h3>3. Verify archive</h3><p>Compare full snapshots; matching Daily rows must already be cleaned.</p></div><lightning-button label="Verify batch" onclick={verify} disabled={archiveDisabled}></lightning-button></div>
                     <div class="step"><div><h3>4. Clean History</h3><p>Delete only after Salesforce re-verifies the oldest batch.</p></div><lightning-button label="Delete History" variant="destructive-text" onclick={history} disabled={locked}></lightning-button></div>

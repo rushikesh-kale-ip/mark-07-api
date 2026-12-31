@@ -20,7 +20,10 @@ public with sharing class M07Storage implements Schedulable {
         info.put('actions',actionCount);
         info.put('knowledge',knowledgeCount);
         info.put('phases',phaseCount);
-        Integer regularRecords=1+(Integer)info.get('daily')+(Integer)info.get('history')+actionCount+knowledgeCount+phaseCount;
+        Integer notes=[SELECT COUNT() FROM Mark07_Note__c WHERE Profile__c=:pid];
+        info.put('notes',notes);
+        info.put('pendingNotes',[SELECT COUNT() FROM Mark07_Note__c WHERE Profile__c=:pid AND Pending__c=true]);
+        Integer regularRecords=1+notes+(Integer)info.get('daily')+(Integer)info.get('history')+actionCount+knowledgeCount+phaseCount;
         info.put('regularRecords',regularRecords);
         info.put('estimatedRegularKB',regularRecords*2);
         for(System.OrgLimit lim:System.OrgLimits.getAll()){
@@ -33,6 +36,11 @@ public with sharing class M07Storage implements Schedulable {
     @AuraEnabled public static Map<String,Object> archiveStatus(){
         Id pid=M07Api.profile(false).Id;
         Map<String,Object> info=M07Archive.countDays(pid);
+        try{
+            Integer copies=M07NoteSync.countCopies(pid);
+            info.put('noteCopies',Math.min(copies,10000));
+            info.put('noteLowerBound',copies>10000);
+        }catch(Exception e){info.put('noteCopies',null);}
         String jobName='MARK07 archive '+UserInfo.getUserId();
         try{
             List<CronTrigger> jobs=[SELECT State,NextFireTime,PreviousFireTime FROM CronTrigger WHERE CronJobDetail.Name=:jobName AND State!='DELETED' LIMIT 1];
@@ -53,6 +61,13 @@ public with sharing class M07Storage implements Schedulable {
     }
     public void execute(SchedulableContext ctx){
         System.enqueueJob(new M07ArchiveJob(null));
+        syncNotes();
+    }
+    @AuraEnabled public static Integer syncNotes(){
+        Id pid=M07Api.profile(false).Id;
+        Integer pending=[SELECT COUNT() FROM Mark07_Note__c WHERE Profile__c=:pid AND Pending__c=true];
+        if(pending>0)System.enqueueJob(new M07NoteSync(pid,null));
+        return pending;
     }
     private static List<Mark07_History__c> verified(Id pid){
         List<Mark07_History__c> live=candidates(pid);

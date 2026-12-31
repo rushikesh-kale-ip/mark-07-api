@@ -1,0 +1,3 @@
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+<fullName>Note_Key__c</fullName><label>Note Key</label><length>32</length><required>true</required><unique>true</unique><type>Text</type>
+</CustomField>
