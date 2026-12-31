@@ -77,11 +77,10 @@
         <enabled>true</enabled>
         <externalCredentialPrincipal>M07_Firebase_External-FirebasePrincipal</externalCredentialPrincipal>
     </externalCredentialPrincipalAccesses>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Mark07_History__c.AI_Summary__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
+    <externalCredentialPrincipalAccesses>
+        <enabled>true</enabled>
+        <externalCredentialPrincipal>M07_Telegram_External-TelegramPrincipal</externalCredentialPrincipal>
+    </externalCredentialPrincipalAccesses>
     <fieldPermissions>
         <editable>true</editable>
         <field>Mark07_Action__c.Active__c</field>
@@ -285,6 +284,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Mark07_Daily__c.V2_Revision__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Mark07_History__c.AI_Summary__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
