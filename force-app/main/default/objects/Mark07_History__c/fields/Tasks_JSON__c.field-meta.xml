@@ -3,6 +3,7 @@
     <fullName>Tasks_JSON__c</fullName>
     <label>Task History</label>
     <length>131072</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>5</visibleLines>
 </CustomField>

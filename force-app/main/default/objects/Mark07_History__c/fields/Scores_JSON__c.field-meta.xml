@@ -3,6 +3,7 @@
     <fullName>Scores_JSON__c</fullName>
     <label>Scores and Series</label>
     <length>32768</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>5</visibleLines>
 </CustomField>

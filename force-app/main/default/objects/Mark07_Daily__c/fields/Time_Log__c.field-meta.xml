@@ -4,6 +4,7 @@
     <description>Eight daily three-hour journal blocks. Mirrored into the V2 history snapshot by the Daily trigger.</description>
     <label>Daily Time Log</label>
     <length>8192</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>8</visibleLines>
 </CustomField>

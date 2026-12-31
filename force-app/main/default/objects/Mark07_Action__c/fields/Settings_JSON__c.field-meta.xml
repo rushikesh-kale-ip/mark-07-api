@@ -1,9 +1,10 @@
-<?xml version='1.0' encoding='UTF-8'?>
+<?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Settings_JSON__c</fullName>
     <description>Optional versioned parameters for this type, including targets, ranges, weight, XP limits or thresholds. Validate in Apex before use. Never store executable code.</description>
     <label>Settings JSON</label>
     <length>8192</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>6</visibleLines>
 </CustomField>

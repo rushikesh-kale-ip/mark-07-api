@@ -3,6 +3,7 @@
     <fullName>Achievements_JSON__c</fullName>
     <label>Achievements</label>
     <length>32768</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>5</visibleLines>
 </CustomField>

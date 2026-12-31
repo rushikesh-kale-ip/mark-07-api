@@ -3,6 +3,7 @@
     <fullName>XP_JSON__c</fullName>
     <label>XP and Mastery Contributions</label>
     <length>32768</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>5</visibleLines>
 </CustomField>

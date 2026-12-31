@@ -1,3 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <RecordType xmlns="http://soap.sforce.com/2006/04/metadata">
-<fullName>Definition</fullName><active>true</active><label>Definition</label>
+    <fullName>Definition</fullName>
+    <active>true</active>
+    <label>Definition</label>
+    <picklistValues>
+        <picklist>Input_Type__c</picklist>
+        <values>
+            <fullName>Checkbox</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Minutes</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Multi Select</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Number</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Rating</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Single Select</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Text</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Priority__c</picklist>
+        <values>
+            <fullName>P1</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>P2</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Skill_Status__c</picklist>
+        <values>
+            <fullName>Active</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Conquered</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Future</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Status__c</picklist>
+        <values>
+            <fullName>Blocked</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Completed</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>In Progress</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Open</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
+    <picklistValues>
+        <picklist>Type__c</picklist>
+        <values>
+            <fullName>Achievement Rule</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Daily Task</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Goal</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Learning Implementation</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Long Term Task</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Metric</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Problem</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Rank Threshold</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Reflection Tag</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Score Rule</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Skill</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>Task</fullName>
+            <default>false</default>
+        </values>
+        <values>
+            <fullName>XP Rule</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
 </RecordType>

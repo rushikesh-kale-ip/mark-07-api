@@ -1,9 +1,10 @@
-<?xml version='1.0' encoding='UTF-8'?>
+<?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Type__c</fullName>
     <description>Content group.</description>
     <label>Knowledge Type</label>
     <required>true</required>
+    <trackTrending>false</trackTrending>
     <type>Picklist</type>
     <valueSet>
         <restricted>true</restricted>
@@ -29,8 +30,16 @@
                 <default>false</default>
                 <label>Learning</label>
             </value>
-        <value><fullName>Sticky Note</fullName><default>false</default><label>Sticky Note</label></value>
-<value><fullName>Manifestation</fullName><default>false</default><label>Manifestation</label></value>
-</valueSetDefinition>
+            <value>
+                <fullName>Sticky Note</fullName>
+                <default>false</default>
+                <label>Sticky Note</label>
+            </value>
+            <value>
+                <fullName>Manifestation</fullName>
+                <default>false</default>
+                <label>Manifestation</label>
+            </value>
+        </valueSetDefinition>
     </valueSet>
 </CustomField>

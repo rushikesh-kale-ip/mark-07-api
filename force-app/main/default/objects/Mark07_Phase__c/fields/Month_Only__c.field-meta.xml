@@ -1,8 +1,9 @@
-<?xml version='1.0' encoding='UTF-8'?>
+<?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Month_Only__c</fullName>
     <defaultValue>false</defaultValue>
     <description>Dates are month precision only. Store the first day as a sorting placeholder and display only month and year.</description>
     <label>Month Only</label>
+    <trackTrending>false</trackTrending>
     <type>Checkbox</type>
 </CustomField>

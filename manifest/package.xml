@@ -1,75 +1,32 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
-        <members>M07Achievements</members>
-        <members>M07ActionsApi</members>
-        <members>M07Activity</members>
-        <members>M07Api</members>
-        <members>M07ApiTest</members>
-        <members>M07Archive</members>
-        <members>M07ArchiveIndex</members>
-        <members>M07ArchiveJob</members>
-        <members>M07ArchiveTest</members>
-        <members>M07Backup</members>
-        <members>M07BackupApi</members>
-        <members>M07CalendarApi</members>
-        <members>M07Catalog</members>
-        <members>M07ConfigApi</members>
-        <members>M07Consistency</members>
-        <members>M07Daily</members>
-        <members>M07DailyApi</members>
-        <members>M07DashboardApi</members>
-        <members>M07DashboardApiTest</members>
-        <members>M07Engine</members>
-        <members>M07EngineTest</members>
-        <members>M07History</members>
-        <members>M07Insights</members>
-        <members>M07KnowledgeApi</members>
-        <members>M07Lifetime</members>
-        <members>M07Mastery</members>
-        <members>M07PhasesApi</members>
-        <members>M07ProfileApi</members>
-        <members>M07ProgressApi</members>
-        <members>M07Rank</members>
-        <members>M07RewardsApi</members>
-        <members>M07Score</members>
-        <members>M07SkillsApi</members>
-        <members>M07Storage</members>
-        <members>M07TasksApi</members>
-        <members>M07V2Api</members>
-        <members>M07V2Engine</members>
-        <members>M07V2Inputs</members>
-        <members>M07V2Store</members>
-        <members>M07V2Test</members>
-        <members>M07Xp</members>
-        <members>M07PlansApi</members>
-        <members>M07NotificationsApi</members>
-        <members>M07LogoutApi</members>
-        <members>M07ReminderJob</members>
-        <members>M07ReminderSchedule</members>
-        <members>M07Notify</members>
-        <members>M07NotificationTest</members>
+        <members>*</members>
         <name>ApexClass</name>
     </types>
     <types>
-        <members>Mark07Action</members>
-        <members>Mark07Daily</members>
-        <members>Mark07Knowledge</members>
+        <members>*</members>
         <name>ApexTrigger</name>
     </types>
     <types>
-        <members>Mark07_Action__c</members>
-        <members>Mark07_Archive__b</members>
-        <members>Mark07_Daily__c</members>
-        <members>Mark07_History__c</members>
-        <members>Mark07_Knowledge__c</members>
-        <members>Mark07_Phase__c</members>
-        <members>Mark07_Profile__c</members>
+        <members>*</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>*</members>
         <name>CustomObject</name>
     </types>
     <types>
-        <members>mark07Storage</members>
-        <name>LightningComponentBundle</name>
+        <members>*</members>
+        <name>GlobalValueSet</name>
+    </types>
+    <types>
+        <members>*</members>
+        <name>CustomPermission</name>
+    </types>
+    <types>
+        <members>*</members>
+        <name>AiAuthoringBundle</name>
     </types>
     <types>
         <members>MARK_07_Admin_Maintenance</members>
@@ -77,6 +34,12 @@
         <members>MARK_07_Storage</members>
         <name>PermissionSet</name>
     </types>
-    <types><members>M07_Telegram_Chat</members><members>M07_Firebase_Project</members><members>M07_Google_Service_Account</members><members>M07_Notification_Owner</members><name>CustomLabel</name></types>
-    <version>64.0</version>
+    <types>
+        <members>M07_Telegram_Chat</members>
+        <members>M07_Firebase_Project</members>
+        <members>M07_Google_Service_Account</members>
+        <members>M07_Notification_Owner</members>
+        <name>CustomLabel</name>
+    </types>
+    <version>68.0</version>
 </Package>

@@ -4,6 +4,7 @@
     <description>Server-maintained compact archive calculation index; full daily snapshots remain in the Big Object.</description>
     <label>Archive Calculation Index</label>
     <length>131072</length>
+    <trackTrending>false</trackTrending>
     <type>LongTextArea</type>
     <visibleLines>4</visibleLines>
 </CustomField>
