@@ -11,6 +11,7 @@ private class M07ControlPanelTest {
             }));
     }
     @IsTest static void refreshDoesNotSendOrWrite(){
+        M07Storage.allowForTest=true;
         Id pid=M07Api.profile(false).Id;
         insert new Mark07_History__c(Profile__c=pid,Record_Date__c=Date.today(),
             External_Key__c='control-panel-day',Revision__c=1,Daily_XP__c=0,Finalized__c=false,
@@ -40,6 +41,7 @@ private class M07ControlPanelTest {
         }
     }
     @IsTest static void manualProbes(){
+        M07Storage.allowForTest=true;
         Test.setMock(HttpCalloutMock.class,new ProviderMock());
         M07Coach.allowForTest=true;
         M07Coach.replyForTest='KEEP=You recorded a health score.\nNOTICE=Several earlier days are missing.\nNEXT=Prepare for tomorrow.';
@@ -56,5 +58,13 @@ private class M07ControlPanelTest {
         System.assertEquals(0,Limits.getEmailInvocations());
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_History__c]);
         Test.stopTest();
+    }
+    @IsTest static void ownerGate(){
+        System.assertEquals(true,M07Storage.ownerAllowed('owner','owner',true,false));
+        System.assertEquals(false,M07Storage.ownerAllowed('other','owner',true,false));
+        System.assertEquals(false,M07Storage.ownerAllowed('owner','owner',false,false));
+        System.assertEquals(false,M07Storage.ownerAllowed('owner','owner',true,true));
+        try{M07Storage.status();System.assert(false,'Expected denial');}
+        catch(AuraHandledException expected){}
     }
 }

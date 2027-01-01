@@ -22,6 +22,7 @@ private class M07NotepadTest {
         return (Map<String,Object>)((Map<String,Object>)JSON.deserializeUntyped(response)).get('data');
     }
     @IsTest static void roundTrip(){
+        M07Storage.allowForTest=true;
         Id pid=M07Api.profile(false).Id;
         Map<String,String> data=new Map<String,String>{'title'=>'Movies','text'=>'**Cinema**'};
         String k=(String)callNote('POST','',null,data,200).get('key');
@@ -50,6 +51,7 @@ private class M07NotepadTest {
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_Note__c]);
     }
     @IsTest static void titleSearch(){
+        M07Storage.allowForTest=true;
         callNote('POST','',null,new Map<String,String>{'title'=>'Journal','text'=>'secretword'},200);
         Map<String,Object> args=new Map<String,Object>{'q'=>'secretword','titleOnly'=>true};
         System.assertEquals(0,((List<Object>)callNote('POST','search',null,args,200).get('items')).size());
@@ -57,6 +59,7 @@ private class M07NotepadTest {
         System.assertEquals(1,((List<Object>)callNote('POST','search',null,args,200).get('items')).size());
     }
     @IsTest static void boundaries(){
+        M07Storage.allowForTest=true;
         Map<String,String> data=new Map<String,String>{'title'=>' ','text'=>'abc'};
         callNote('POST','',null,data,400);
         data.put('title','Notebook');
@@ -74,6 +77,7 @@ private class M07NotepadTest {
         System.assertEquals(1,[SELECT COUNT() FROM Mark07_Note__c WHERE Pending__c=false]);
     }
     @IsTest static void paginationAndIsolation(){
+        M07Storage.allowForTest=true;
         Id pid=M07Api.profile(false).Id;
         Mark07_Profile__c other=new Mark07_Profile__c(Name='Other',Display_Name__c='Other',User_Key__c='other-notes',External_Key__c='other-notes',Active__c=false,
             Journey_Start_Date__c=Date.today(),V2_Start_Date__c=Date.today());

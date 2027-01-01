@@ -19,7 +19,8 @@ function setup(overrides = {}) {
         LightningElement: class {},
         confirm: { open: mock('confirm', true) },
         status: mock('status', { ...live }),
-        archiveStatus: mock('archiveStatus', { days: 2, atLeast: false, scheduleState: 'WAITING' }),
+        archiveStatus: mock('archiveStatus', { days: 2, noteCopies: 0, atLeast: false, scheduleState: 'WAITING' }),
+        monitor: mock('monitor', {}),
         archive: mock('archive', 5),
         verify: mock('verify', 5),
         cleanDaily: mock('cleanDaily', 25),
@@ -91,7 +92,7 @@ test('post-operation refresh failure preserves write outcome but disables deleti
     } });
     await c.refresh();
     await c.archive();
-    assert.equal(c.message, 'Archive copies written: 5');
+    assert.equal(c.message, 'History copies written: 5');
     assert.equal(c.readError, 'Refresh failed');
     assert.equal(c.archiveDisabled, true);
     assert.equal(c.locked, true);
@@ -149,7 +150,7 @@ test('configurable archive allocation preserves small percentages and capped cou
     assert.equal(c.archivePercentLabel, '<0.01%');
     c.archiveCapacity = 200;
     assert.equal(c.archivePercentLabel, '1%');
-    c.archiveData = { days: 10000, atLeast: true };
+    c.archiveData = { days: 10000, noteCopies: 0, atLeast: true };
     c.archiveCapacity = 1000000;
     assert.equal(c.archivePercentLabel, 'At least 1%');
     assert.equal(c.archiveProgressValue, 1);
@@ -176,4 +177,17 @@ test('object cards use live profile-scoped counts and distinguish zero from unav
     assert.equal(c.actionTotal, '—');
     assert.equal(c.knowledgeTotal, '—');
     assert.equal(c.phaseTotal, '—');
+});
+
+test('owner authorization rejection clears inventory and prevents destructive actions', async () => {
+    const denied=async()=>{throw new Error('MARK 07 owner access required.')};
+    const {component:c,calls}=setup({status:denied,archiveStatus:denied,monitor:denied});
+    await c.refresh();
+    assert.equal(c.dailyTotal,'—');
+    assert.equal(c.hasStatus,false);
+    assert.equal(c.locked,true);
+    assert.equal(c.dailyDisabled,true);
+    assert.equal(c.restoreDisabled,true);
+    await c.history();await c.daily();await c.archive();
+    assert.equal(calls.filter(x=>['cleanDaily','cleanHistory','archive'].includes(x[0])).length,0);
 });

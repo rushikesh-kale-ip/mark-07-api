@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>M07Storage</members>
+        <members>M07ArchiveTest</members>
+        <members>M07NotepadTest</members>
+        <members>M07ControlPanelTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>M07_Manage_Storage</members>
+        <name>CustomPermission</name>
+    </types>
+    <types>
+        <members>MARK_07_Storage</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>64.0</version>
+</Package>

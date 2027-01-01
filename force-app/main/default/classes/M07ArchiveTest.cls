@@ -13,6 +13,7 @@ private class M07ArchiveTest {
             Saved_Amount__c=100,Activity_JSON__c='{"actions":[]}',Achievements_JSON__c='[]',Tasks_JSON__c='[]');
     }
     @IsTest static void mergedRange(){
+        M07Storage.allowForTest=true;
         Mark07_Profile__c p=M07Api.profile(false);
         List<Mark07_Archive__b> batch=new List<Mark07_Archive__b>();
         for(Integer n=30;n<60;n++)batch.add(M07Archive.encode(makeDay(p.Id,n)));
@@ -26,6 +27,7 @@ private class M07ArchiveTest {
         System.assertEquals(Date.today().addDays(-55),page.get('nextCursor'));
     }
     @IsTest static void storageDashboardCounts(){
+        M07Storage.allowForTest=true;
         Id pid=M07Api.profile(false).Id;
         Mark07_History__c oldDay=makeDay(pid,30);
         insert oldDay;
@@ -54,6 +56,7 @@ private class M07ArchiveTest {
         System.assertEquals(1,M07Storage.archiveStatus().get('days'));
     }
     @IsTest static void guardedCleanup(){
+        M07Storage.allowForTest=true;
         Id pid=M07Api.profile(false).Id;
         Mark07_History__c live=makeDay(pid,30);insert live;
         System.assertEquals(1,M07Storage.archive());
@@ -68,6 +71,7 @@ private class M07ArchiveTest {
         System.assertEquals(0,M07Storage.cleanDaily());System.assertEquals(1,M07Storage.status().get('history'));
     }
     @IsTest static void directEdit(){
+        M07Storage.allowForTest=true;
         Mark07_Profile__c p=M07Api.profile(false);Date d=Date.today();
         Mark07_Daily__c dayRow=new Mark07_Daily__c(Profile__c=p.Id,Record_Date__c=d,External_Key__c=M07Api.key(p,'day-'+String.valueOf(d)),
             V2_Inputs_JSON__c='{"finance":{"saved":10,"impulse":1}}');
@@ -82,6 +86,7 @@ private class M07ArchiveTest {
         System.assertEquals(2,[SELECT Revision__c FROM Mark07_History__c LIMIT 1].Revision__c);
     }
     @IsTest static void independentChanges(){
+        M07Storage.allowForTest=true;
         Id pid=M07Api.profile(false).Id;
         insert new Mark07_Action__c(Name='Study',Type__c='Goal',External_Key__c='goal',Profile__c=pid);
         insert new Mark07_Knowledge__c(Name='Idea',Type__c='Sticky Note',Content__c='Remember',External_Key__c='note',Profile__c=pid);
@@ -96,6 +101,7 @@ private class M07ArchiveTest {
         System.assertEquals(1,counts.get('phases'));
     }
     @IsTest static void mixedProfileActivity(){
+        M07Storage.allowForTest=true;
         Id currentId=M07Api.profile(false).Id;
         Mark07_Profile__c legacy=new Mark07_Profile__c(Name='Legacy',Display_Name__c='Legacy',Active__c=false,
             External_Key__c='legacy-activity',User_Key__c='legacy-activity',Journey_Start_Date__c=Date.today().addDays(-100),
@@ -116,6 +122,7 @@ private class M07ArchiveTest {
         System.assert(!h.Activity_JSON__c.contains('Legacy goal'));
     }
     @IsTest static void scheduledCopyLeavesHistory(){
+        M07Storage.allowForTest=true;
         Id pid=M07Api.profile(false).Id;
         Mark07_History__c h=makeDay(pid,31);
         insert h;
@@ -124,6 +131,7 @@ private class M07ArchiveTest {
         System.assertEquals(1,[SELECT COUNT() FROM Mark07_History__c]);
     }
     @IsTest static void writeIndexPreservesArchiveTotals(){
+        M07Storage.allowForTest=true;
         Mark07_Profile__c p=M07Api.profile(false);
         Mark07_History__c h=makeDay(p.Id,30);
         M07V2Engine.Result archivedScore=new M07V2Engine.Result();
@@ -167,6 +175,7 @@ private class M07ArchiveTest {
     }
 
     @IsTest static void compressedIndexRead(){
+        M07Storage.allowForTest=true;
         Mark07_Profile__c p=M07Api.profile(false);
         Date d=Date.today().addDays(-30);
         List<Object> entry=new List<Object>{String.valueOf(d),25,100,20,true,true,false,80,null,null,null,null,null};

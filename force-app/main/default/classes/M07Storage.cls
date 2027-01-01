@@ -1,10 +1,21 @@
 public with sharing class M07Storage implements Schedulable {
     private static final Integer BATCH_SIZE=5;
+    @TestVisible private static Boolean allowForTest=false;
+    @TestVisible private static Boolean ownerAllowed(String actor,String owner,Boolean granted,Boolean guest){
+        return !guest && granted && String.isNotBlank(owner) && String.isNotBlank(actor) && actor.equals(owner);
+    }
+    private static void requireOwner(){
+        if(Test.isRunningTest() && allowForTest)return;
+        if(!ownerAllowed(String.valueOf(UserInfo.getUserId()),Label.M07_Notification_Owner,
+            !Test.isRunningTest() && FeatureManagement.checkPermission('M07_Manage_Storage'),UserInfo.getUserType()=='Guest'))
+            throw new AuraHandledException('MARK 07 owner access required.');
+    }
     private static List<Mark07_History__c> candidates(Id pid){
         Date cutoff=Date.today().addDays(-30);
         return Database.query('SELECT '+M07Archive.FIELDS+' FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c<=:cutoff ORDER BY Record_Date__c LIMIT :BATCH_SIZE');
     }
     @AuraEnabled public static Map<String,Object> status(){
+        requireOwner();
         Id pid=M07Api.profile(false).Id;
         Date cutoff=Date.today().addDays(-30),dailyCutoff=Date.today().addDays(-7);
         Map<String,Object> info=new Map<String,Object>{
@@ -34,6 +45,7 @@ public with sharing class M07Storage implements Schedulable {
     // Dashboard-only request. Keep Big Object reads outside normal DML and
     // report schedule information separately from archive verification.
     @AuraEnabled public static Map<String,Object> archiveStatus(){
+        requireOwner();
         Id pid=M07Api.profile(false).Id;
         Map<String,Object> info=new Map<String,Object>();
         try{info.putAll(M07Archive.countDays(pid));}catch(Exception e){info.put('historyCountUnavailable',true);}
@@ -56,6 +68,7 @@ public with sharing class M07Storage implements Schedulable {
     // Monitoring does not send messages, invoke AI or write records.
     // All profile-specific information is scoped to the authenticated owner.
     @AuraEnabled public static Map<String,Object> monitor(){
+        requireOwner();
         Id pid=M07Api.profile(false).Id;
         Id actor=UserInfo.getUserId();
         Map<String,Object> info=new Map<String,Object>{'checkedAt'=>System.now()};
@@ -136,6 +149,7 @@ public with sharing class M07Storage implements Schedulable {
     // Explicit operator action only; return a provider result, never a token,
     // response body, prompt, credential value or private coaching message.
     @AuraEnabled public static Map<String,Object> probe(String service){
+        requireOwner();
         Id pid=M07Api.profile(false).Id;
         String outcome;
         Boolean accepted=false;
@@ -165,6 +179,7 @@ public with sharing class M07Storage implements Schedulable {
         return new Map<String,Object>{'accepted'=>accepted,'outcome'=>outcome,'checkedAt'=>System.now()};
     }
     @AuraEnabled public static Integer archive(){
+        requireOwner();
         Id pid=M07Api.profile(false).Id;
         List<Mark07_Archive__b> rows=new List<Mark07_Archive__b>();
         for(Mark07_History__c h:candidates(pid))rows.add(M07Archive.encode(h));
@@ -173,9 +188,13 @@ public with sharing class M07Storage implements Schedulable {
     }
     public void execute(SchedulableContext ctx){
         System.enqueueJob(new M07ArchiveJob(null));
-        syncNotes();
+        syncNotesInternal();
     }
     @AuraEnabled public static Integer syncNotes(){
+        requireOwner();
+        return syncNotesInternal();
+    }
+    private static Integer syncNotesInternal(){
         Id pid=M07Api.profile(false).Id;
         Integer pending=[SELECT COUNT() FROM Mark07_Note__c WHERE Profile__c=:pid AND Pending__c=true];
         if(pending>0)System.enqueueJob(new M07NoteSync(pid,null));
@@ -197,8 +216,10 @@ public with sharing class M07Storage implements Schedulable {
         return live;
     }
     public static Integer initializeWriteIndex(){return M07ArchiveIndex.rebuild(M07Api.profile(true));}
-    @AuraEnabled public static Integer verifyArchive(){return verified(M07Api.profile(false).Id).size();}
+    @AuraEnabled public static Integer verifyArchive(){
+        requireOwner();return verified(M07Api.profile(false).Id).size();}
     @AuraEnabled public static Integer cleanHistory(){
+        requireOwner();
         Mark07_Profile__c p=M07Api.profile(true);
         List<Mark07_History__c> live=verified(p.Id);
         M07ArchiveIndex.rememberVerified(p,live);
@@ -206,12 +227,14 @@ public with sharing class M07Storage implements Schedulable {
         return live.size();
     }
     @AuraEnabled public static Integer cleanDaily(){
+        requireOwner();
         Id pid=M07Api.profile(true).Id;Date cutoff=Date.today().addDays(-7);
         List<Mark07_Daily__c> rows=[SELECT Id FROM Mark07_Daily__c WHERE Profile__c=:pid AND V2_Revision__c!=null AND Record_Date__c<=:cutoff ORDER BY Record_Date__c LIMIT 25];
         delete rows;
         return rows.size();
     }
     @AuraEnabled public static Integer restoreDay(Date day){
+        requireOwner();
         Id pid=M07Api.profile(true).Id;
         if(day==null||day>Date.today().addDays(-30))throw new AuraHandledException('Choose an archived date.');
         if([SELECT COUNT() FROM Mark07_History__c WHERE Profile__c=:pid AND Record_Date__c=:day]>0)
