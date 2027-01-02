@@ -22,9 +22,7 @@ private class M07ControlPanelTest {
         Map<String,Object> result=M07Storage.monitor();
         System.assertEquals(calloutsBefore,Limits.getCallouts(),'Refresh must not invoke external services');
         System.assertEquals(dmlBefore,Limits.getDmlStatements(),'Refresh must be read-only');
-        System.assertEquals(true,result.get('deviceRegistered'));
-        System.assertEquals(Date.today(),result.get('lastPushAccepted'));
-        System.assertEquals(Date.today(),result.get('lastTelegramAccepted'));
+        System.assertEquals(Date.today(),result.get('lastInboxReminder'));
         System.assertEquals(Date.today(),result.get('lastReviewDay'));
         String payload=JSON.serialize(result);
         System.assert(!payload.contains('monitor-secret-device'));
@@ -32,22 +30,13 @@ private class M07ControlPanelTest {
         System.assert(!payload.contains('Private saved coaching message'));
         Test.stopTest();
     }
-    private class ProviderMock implements HttpCalloutMock {
-        public HttpResponse respond(HttpRequest request){
-            HttpResponse response=new HttpResponse();
-            response.setStatusCode(200);
-            response.setBody(request.getEndpoint().contains('M07_Telegram')?'{"ok":true}':'{"name":"accepted"}');
-            return response;
-        }
-    }
     @IsTest static void manualProbes(){
         M07Storage.allowForTest=true;
-        Test.setMock(HttpCalloutMock.class,new ProviderMock());
         M07Coach.allowForTest=true;
         M07Coach.replyForTest='KEEP=You recorded a health score.\nNOTICE=Several earlier days are missing.\nNEXT=Prepare for tomorrow.';
         Test.startTest();
-        System.assertEquals(true,M07Storage.probe('telegram').get('accepted'));
-        System.assertEquals(true,M07Storage.probe('push').get('accepted'));
+        System.assertEquals(false,M07Storage.probe('telegram').get('accepted'));
+        System.assertEquals(false,M07Storage.probe('push').get('accepted'));
         Map<String,Object> ai=M07Storage.probe('coach');
         System.assertEquals(true,ai.get('accepted'));
         System.assertEquals('RESPONSE_VALIDATED',ai.get('outcome'));

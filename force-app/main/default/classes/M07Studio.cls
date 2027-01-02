@@ -14,9 +14,22 @@ public with sharing class M07Studio {
     public static Settings getSettings(Id pid){
         if(!cache.containsKey(pid)){
             String raw=[SELECT Studio_Settings__c FROM Mark07_Profile__c WHERE Id=:pid].Studio_Settings__c;
-            cache.put(pid,String.isBlank(raw)?new Settings():(Settings)JSON.deserialize(raw,Settings.class));
+            Settings saved=String.isBlank(raw)?new Settings():(Settings)JSON.deserialize(raw,Settings.class);
+            inboxOnly(saved);cache.put(pid,saved);
         }
         return cache.get(pid);
+    }
+    private static void inboxOnly(Settings s){
+        if(s.channels==null)return;
+        for(String key:new List<String>(s.channels.keySet())){
+            String value=s.channels.get(key);
+            if(new Set<String>{'push','telegram','both'}.contains(value))s.channels.put(key,'inbox');
+        }
+    }
+    private static String inboxLog(String raw){
+        if(String.isBlank(raw))return '[]';
+        try{return JSON.serialize((List<M07Delivery.Receipt>)JSON.deserialize(raw,List<M07Delivery.Receipt>.class),true);}
+        catch(Exception e){return '[]';}
     }
     private static void steps(List<Integer> nums,Integer countValue,Integer ceiling){
         if(nums==null)return;
@@ -70,13 +83,14 @@ public with sharing class M07Studio {
             Map<String,Decimal> recentScores=new Map<String,Decimal>();
             List<Mark07_History__c> recent=[SELECT Scores_JSON__c FROM Mark07_History__c WHERE Profile__c=:pid AND Finalized__c=true WITH USER_MODE ORDER BY Record_Date__c DESC LIMIT 1];
             if(!recent.isEmpty())recentScores=M07V2Store.resultOf(recent[0]).scores;
-            return new Map<String,Object>{'recentScores'=>recentScores,'settings'=>getSettings(pid),'log'=>row.Delivery_Log__c,'ranks'=>rules.ranks,
+            return new Map<String,Object>{'recentScores'=>recentScores,'settings'=>getSettings(pid),'log'=>inboxLog(row.Delivery_Log__c),'ranks'=>rules.ranks,
                 'mastery'=>rules.mastery,'step'=>rules.levelStep,'streak'=>rules.streakAward,'earned'=>earned,
                 'xp'=>row.Total_XP__c,'currentStreak'=>row.Current_Streak__c,'profileKey'=>p.External_Key__c};
         }
         if(method=='PUT'){
             Settings prefs=(Settings)JSON.deserializeStrict(JSON.serialize(M07Api.body()),Settings.class);
             validate(prefs,M07Daily.context(p).rules);
+            inboxOnly(prefs);
             prefs.coach=false; // Retained for compatibility with existing saved settings.
             update new Mark07_Profile__c(Id=pid,Studio_Settings__c=JSON.serialize(prefs));
             cache.put(pid,prefs);

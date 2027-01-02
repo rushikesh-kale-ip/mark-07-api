@@ -24,12 +24,11 @@ const localTime = value => value ? new Intl.DateTimeFormat('en-IN', {
 const dayLabel = value => value || '—';
 const recordColors = ['#2677e5','#7954d6','#18a88b','#ee9640','#cb5a9c','#4f9dc4','#7154d6','#16a3b9'];
 const primaryLimits = ['DailyApiRequests','DailyAsyncApexExecutions','DataStorageMB',
-    'FileStorageMB','DailyBulkApiRequests','DailyWorkflowEmails','SingleEmail',
+    'FileStorageMB','DailyBulkApiRequests',
     'DailyStreamingApiEvents','DailyPlatformEvents','HourlyPublishedPlatformEvents',
     'ScheduledApexJobs'];
 const friendly = {DailyApiRequests:'API requests / day', DailyAsyncApexExecutions:'Async Apex / day',
     DataStorageMB:'Data storage', FileStorageMB:'File storage', DailyBulkApiRequests:'Bulk API / day',
-    DailyWorkflowEmails:'Workflow email / day', SingleEmail:'Single email',
     DailyStreamingApiEvents:'Streaming events / day', DailyPlatformEvents:'Platform events / day',
     HourlyPublishedPlatformEvents:'Published events / hour', ScheduledApexJobs:'Scheduled Apex'};
 const stateClass = state => {
@@ -229,9 +228,7 @@ export default class Mark07Storage extends LightningElement {
         };
         return [
             row('coach','Agentforce AI',m.coachPermission,'On-demand · Latest review day: '+dayLabel(m.lastReviewDay),'Test AI'),
-            row('telegram','Telegram bot',m.telegramConfigured,'Last accepted reminder day: '+dayLabel(m.lastTelegramAccepted),'Send test'),
-            row('push','PWA notifications',m.deviceRegistered==null||m.firebaseConfigured==null?null:m.deviceRegistered&&m.firebaseConfigured,
-                'Device: '+(m.deviceRegistered===true?'registered':m.deviceRegistered===false?'not registered':'unknown')+' · Last accepted: '+dayLabel(m.lastPushAccepted),'Send test')
+
         ];
     }
     get reminderLabel() {
@@ -242,11 +239,10 @@ export default class Mark07Storage extends LightningElement {
     async checkService(event) {
         if(this.busy)return;
         const service=event.currentTarget.dataset.service;
-        if(!['coach','telegram','push'].includes(service))return;
+        if(service!=='coach')return;
         this.busy=true;
         try{
-            const message=service==='coach'?'Run a sample Agentforce review? This uses AI quota; it does not save a review.':
-                'Send an actual test notification to your configured '+(service==='telegram'?'Telegram chat':'PWA device')+'?';
+            const message='Run a sample Agentforce review? This uses AI quota; it does not save a review.';
             if(!(await confirm.open({label:'Service connection test',message,variant:'header'})))return;
             this.checked=0;
             this.message='';
@@ -254,8 +250,7 @@ export default class Mark07Storage extends LightningElement {
             const result=await probe({service});
             this.checks={...this.checks,[service]:result};
             this.actionError=!result.accepted;
-            this.message=result.accepted?'Provider accepted the request. Check your device for delivery.':result.outcome;
-            if(service==='coach'&&result.accepted)this.message='Agentforce sample response validated.';
+            this.message=result.accepted?'Agentforce sample response validated.':result.outcome;
         }catch(error){
             this.checks={...this.checks,[service]:{accepted:false,outcome:'TEST_REQUEST_FAILED',checkedAt:new Date().toISOString()}};
             this.actionError=true;

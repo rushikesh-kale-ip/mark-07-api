@@ -6,6 +6,7 @@ public with sharing class M07Api {
         RestContext.response.responseBody=Blob.valueOf(JSON.serialize(data,false));
     }
     public static Mark07_Profile__c profile(Boolean lockRow){
+        require(UserInfo.getUserType()!='Guest','Authenticated profile required');
         Id actor=UserInfo.getUserId();
         List<Mark07_Profile__c> rows;
         if(lockRow)rows=[SELECT Id,External_Key__c,Journey_Start_Date__c,Total_XP__c,Current_Streak__c,Longest_Streak__c,Last_Recorded_Date__c,Rank__c,Level__c,Display_Name__c,V2_Start_Date__c,Opening_Balance__c,Savings_Goal__c FROM Mark07_Profile__c WHERE User__c=:actor AND Active__c=true WITH USER_MODE LIMIT 2 FOR UPDATE];

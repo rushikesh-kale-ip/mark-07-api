@@ -1,8 +1,8 @@
-// Scheduled reminders only.
-public with sharing class M07Delivery implements Queueable,Database.AllowsCallouts {
+// Scheduled in-app reminders only; no outbound callouts.
+public with sharing class M07Delivery implements Queueable {
     public void execute(QueueableContext ctx){M07ReminderJob.runAt(System.now());}
     public class Receipt {
-        public String key,kind,day,push,telegram;
+        public String key,kind,day;
         public Integer attempts;
     }
     private class Notice {
@@ -40,7 +40,7 @@ public with sharing class M07Delivery implements Queueable,Database.AllowsCallou
             Notice n=new Notice('plan',row.Id+'-'+row.LastModifiedDate.getTime(),row.Name,'/plans',row.Due_Date__c);
             n.plan=row;result.add(n);
         }
-        if(Math.mod(hour-9,s.frequency)==0){
+        if(Math.mod(hour-9,s.frequency)==0 && hour>=9){
             Integer h=(hour/3)*3-3;
             String slot=h<10?'0'+h:String.valueOf(h);
             List<Mark07_Daily__c> work=[SELECT Time_Log__c FROM Mark07_Daily__c WHERE Profile__c=:pid AND Record_Date__c=:dt LIMIT 1];
@@ -54,7 +54,7 @@ public with sharing class M07Delivery implements Queueable,Database.AllowsCallou
         if(hour>=18 && !complete && p.Current_Streak__c>0)
             result.add(new Notice('streak',stamp,'Keep your streak going with a check-in','/today',dt));
         if(p.Rank__c!=null && p.Total_XP__c>0)result.add(new Notice('rank',p.Rank__c,'Current rank · '+p.Rank__c,'/rewards',dt));
-        for(M07Studio.Goal g:s.goals){
+        if(s.goals!=null)for(M07Studio.Goal g:s.goals){
             if(g.metric!='xp' && g.metric!='streak')continue;
             Decimal value=g.metric=='xp'?p.Total_XP__c:p.Current_Streak__c;
             if(value!=null && value<g.target && value*10>=g.target*9)
@@ -62,11 +62,10 @@ public with sharing class M07Delivery implements Queueable,Database.AllowsCallou
         }
         return result;
     }
-    public static void run(Mark07_Profile__c device,Datetime now,M07Studio.Settings s){
+    public static void run(Id pid,Datetime now,M07Studio.Settings s){
         Integer hour=Integer.valueOf(now.format('HH','Asia/Kolkata'));
         if(hour<s.firstHour || hour>s.lastHour)return;
         Date dt=Date.valueOf(now.format('yyyy-MM-dd','Asia/Kolkata'));
-        Id pid=device.Id;
         Mark07_Profile__c p=M07Api.profile(false);
         M07Api.require(p.Id==pid,'Profile changed');
         String raw=[SELECT Delivery_Log__c FROM Mark07_Profile__c WHERE Id=:pid].Delivery_Log__c;
@@ -82,7 +81,7 @@ public with sharing class M07Delivery implements Queueable,Database.AllowsCallou
         }
         List<Mark07_Action__c> inbox=new List<Mark07_Action__c>();
         Map<Id,Mark07_Action__c> finished=new Map<Id,Mark07_Action__c>();
-        Integer sends=0;
+        Integer created=0;
 
         for(Notice n:collect(p,dt,hour,s)){
             String channel=s.channels.get(n.kind);
@@ -96,34 +95,26 @@ public with sharing class M07Delivery implements Queueable,Database.AllowsCallou
                 Boolean seen=false;
                 if(n.plan!=null && String.isNotBlank(n.plan.Settings_JSON__c)){
                     Map<String,Object> flags=M07V2Inputs.objectMap(JSON.deserializeUntyped(n.plan.Settings_JSON__c));
-                    if(flags.get('telegram')==true)receipt.telegram='ACCEPTED';
-                    if(flags.get('push')==true)receipt.push='ACCEPTED';
                     seen=flags.get('notified')==true;
                 }
                 if(!seen)inbox.add(new Mark07_Action__c(Profile__c=pid,Type__c='Notification',Name=n.title.left(80),
                     Due_Date__c=n.due,Details__c=n.route,Active__c=true,External_Key__c='notice-'+EncodingUtil.convertToHex(Crypto.generateAesKey(128))));
                 used++;
-if (recent.isEmpty()) {
-    recent.add(receipt);
-} else {
-    recent.add(0, receipt);
-}
-byKey.put(n.key, receipt);
+                if(recent.isEmpty())recent.add(receipt);
+                else recent.add(0,receipt);
+                byKey.put(n.key,receipt);
             }
-            Boolean push=channel=='push'||channel=='both',telegram=channel=='telegram'||channel=='both';
-            if(!fresh && (receipt.attempts>=3 || ((!push || receipt.push=='ACCEPTED') && (!telegram || receipt.telegram=='ACCEPTED'))))continue;
-            receipt.attempts++;
-            String message=s.privateMode==false?n.title+' · '+String.valueOf(n.due):'Open MARK 07 for your update.';
-            if(push && receipt.push!='ACCEPTED')receipt.push=M07Notify.pushStatus(device.Push_Token__c,'MARK 07',message,n.route,n.key);
-            if(telegram && receipt.telegram!='ACCEPTED')
-                receipt.telegram=M07Notify.telegram(message)?'ACCEPTED':'FAILED';
-            if(n.plan!=null && (!push || receipt.push=='ACCEPTED') && (!telegram || receipt.telegram=='ACCEPTED'))finished.put(n.plan.Id,n.plan);
-            sends++;
-            if(sends>=6)break;
+            // A prior receipt means the inbox reminder was recorded atomically.
+            // Never recreate a read notice; finish an old plan whose external retry was pending.
+            if(n.plan!=null)finished.put(n.plan.Id,n.plan);
+            if(!fresh)continue;
+            receipt.attempts=1;
+            created++;
+            if(created>=6)break;
         }
         while(recent.size()>90)recent.remove(recent.size()-1);
         String nextLog=JSON.serialize(recent,true);
-        if(nextLog==raw && sends==0 && hour!=s.firstHour)return;
+        if(nextLog==raw && created==0 && finished.isEmpty() && hour!=s.firstHour)return;
         Mark07_Profile__c locked=[SELECT Id,Delivery_Log__c FROM Mark07_Profile__c WHERE Id=:pid FOR UPDATE];
         M07Api.require(locked.Delivery_Log__c==raw,'Another run updated reminders');
         locked.Delivery_Log__c=nextLog;update locked;

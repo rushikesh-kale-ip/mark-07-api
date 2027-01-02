@@ -45,32 +45,21 @@ private class M07CoachTest {
     @IsTest static void restricted(){
         M07Coach.allowForTest=false;
         try{
-            M07Coach.emailCheck();
+            M07Coach.previewSample();
             System.assert(false,'Permission check missing');
         } catch(M07Coach.CoachException e){System.assert(e.getMessage().startsWith('M07_ACCESS'));}
         M07Coach.allowForTest=true;
         try{
-            M07Coach.sendMyDay(Date.today().addDays(1));
+            M07Coach.dailyReview(Date.today().addDays(1),null);
             System.assert(false,'Future date accepted');
         }catch(M07CoachFacts.FactsException e){System.assert(e.getMessage().startsWith('M07_DATE'));}
         System.assertEquals(0,Limits.getEmailInvocations());
     }
-    @IsTest static void previewAndEmail(){
+    @IsTest static void previewDoesNotSendEmail(){
         M07Coach.allowForTest=true;
         M07Coach.replyForTest=JSON.serialize(new Map<String,String>{'type'=>'Text','message'=>ok()});
         System.assert(M07Coach.previewSample().contains('Choose a task'));
         System.assertEquals(0,Limits.getEmailInvocations());
-        M07Coach.sendSample();
-        System.assertEquals(UserInfo.getUserId(),M07CoachEmail.testRecipient);
-        System.assertEquals(1,Limits.getEmailInvocations());
-        M07Coach.replyForTest=null;
-        M07Coach.emailCheck();
-        System.assertEquals(2,Limits.getEmailInvocations());
-        M07CoachEmail.simulateFailure=true;
-        try{
-            M07Coach.emailCheck();
-            System.assert(false,'Failed email was accepted');
-        }catch(M07CoachEmail.MailException e){System.assert(e.getMessage().startsWith('M07_MAIL'));}
     }
     @IsTest static void outputValidation(){
         M07Coach.allowForTest=true;
@@ -81,7 +70,7 @@ private class M07CoachTest {
             JSON.serialize(new Map<String,String>{'type'=>'Error','message'=>ok()})}){
             M07Coach.replyForTest=raw;
             try{
-                M07Coach.sendSample();
+                M07Coach.previewSample();
                 System.assert(false,'Unsafe text accepted');
             }catch(M07Coach.CoachException e){System.assert(e.getMessage().startsWith('M07_FORMAT'));}
         }
@@ -91,7 +80,7 @@ private class M07CoachTest {
         // No object package required. In an empty test org the read must stop before AI or mail.
         M07Coach.allowForTest=true;
         try{
-            M07Coach.sendMyDay(Date.today());
+            M07Coach.dailyReview(Date.today(),null);
             System.assert(false,'Unexpected cross-profile data');
         }catch(M07CoachFacts.FactsException e){
             System.assert(e.getMessage().startsWith('M07_PROFILE'));
@@ -99,15 +88,5 @@ private class M07CoachTest {
             System.assert(!String.isBlank(e.getMessage()));
         }
         System.assertEquals(0,Limits.getEmailInvocations());
-    }
-    @IsTest static void bothFormats(){
-        M07CoachFacts f=M07CoachFacts.example();
-        List<String> lines=new List<String>{'Test & learn','<script>bad()</script>','Start small.'};
-        String rendered=M07CoachEmail.html(f,lines,true);
-        System.assert(rendered.contains('Test &amp; learn'));
-        System.assert(!rendered.contains('<script>'));
-        System.assert(rendered.contains('74.0 (3 days)'));
-        System.assert(rendered.contains('Too few days'));
-        System.assert(M07CoachEmail.plain(f,lines,false).contains('Email check'));
     }
 }

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const source = readFileSync(new URL('../../force-app/main/default/lwc/mark07Storage/mark07Storage.js', import.meta.url), 'utf8')
-    .replace(/^import .*;\n/gm, '')
+    .replace(/^import .*;\r?\n/gm, '')
     .replace(/@api\s+/g, '')
     .replace('export default class', 'class') + '\nMark07Storage;';
 const live = { daily: 28, dailyEligible: 25, history: 31, eligible: 5, used: 8, capacity: 10, actions: 4, knowledge: 2, phases: 1, regularRecords: 67, estimatedRegularKB: 134,
@@ -191,3 +191,4 @@ test('owner authorization rejection clears inventory and prevents destructive ac
     await c.history();await c.daily();await c.archive();
     assert.equal(calls.filter(x=>['cleanDaily','cleanHistory','archive'].includes(x[0])).length,0);
 });
+

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types><members>M07CoachEmail</members><members>M07Notify</members><name>ApexClass</name></types>
+    <types><members>M07_Telegram_Chat</members><members>M07_Firebase_Project</members><members>M07_Google_Service_Account</members><name>CustomLabel</name></types>
+    <version>68.0</version>
+</Package>

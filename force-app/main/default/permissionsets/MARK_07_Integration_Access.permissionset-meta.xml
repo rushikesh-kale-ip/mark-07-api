@@ -73,14 +73,6 @@
         <enabled>true</enabled>
     </classAccesses>
     <description>Grants authorized users access to the MARK 07 React application through OAuth integration.</description>
-    <externalCredentialPrincipalAccesses>
-        <enabled>true</enabled>
-        <externalCredentialPrincipal>M07_Firebase_External-FirebasePrincipal</externalCredentialPrincipal>
-    </externalCredentialPrincipalAccesses>
-    <externalCredentialPrincipalAccesses>
-        <enabled>true</enabled>
-        <externalCredentialPrincipal>M07_Telegram_External-TelegramPrincipal</externalCredentialPrincipal>
-    </externalCredentialPrincipalAccesses>
     <fieldPermissions>
         <editable>true</editable>
         <field>Mark07_Action__c.Active__c</field>

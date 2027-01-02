@@ -35,9 +35,6 @@
         <name>PermissionSet</name>
     </types>
     <types>
-        <members>M07_Telegram_Chat</members>
-        <members>M07_Firebase_Project</members>
-        <members>M07_Google_Service_Account</members>
         <members>M07_Notification_Owner</members>
         <name>CustomLabel</name>
     </types>

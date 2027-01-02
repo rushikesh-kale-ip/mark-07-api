@@ -2,7 +2,6 @@
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
         <members>M07Coach</members>
-        <members>M07CoachEmail</members>
         <members>M07Delivery</members>
         <members>M07NotepadApi</members>
         <members>M07NotepadTest</members>

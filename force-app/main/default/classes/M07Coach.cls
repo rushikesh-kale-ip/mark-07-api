@@ -10,31 +10,10 @@ public with sharing class M07Coach {
         if(allowed!=true) throw new CoachException('M07_ACCESS: assign MARK_07_Coach to the running user.');
     }
 
-    // No AI or real History. Tests sender, recipient and layout independently.
-    public static void emailCheck(){
-        requireAccess();
-        M07CoachEmail.deliver(M07CoachFacts.example(),new List<String>{
-            'Your sample day includes a completed health entry.',
-            'The sample career score is below the earlier average.',
-            'Write down the first work task before opening your inbox.'
-        },false);
-    }
-
     public static String previewSample(){
         requireAccess();
         return String.join(review(M07CoachFacts.example()),'\n');
     }
-    public static void sendSample(){
-        requireAccess();
-        M07CoachFacts facts = M07CoachFacts.example();
-        M07CoachEmail.deliver(facts,review(facts),true);
-    }
-    public static void sendMyDay(Date reportDay){
-        requireAccess();
-        M07CoachFacts facts = M07CoachFacts.forDay(reportDay);
-        M07CoachEmail.deliver(facts,review(facts),true);
-    }
-
     private static List<String> review(M07CoachFacts facts){return invokeReview(facts.prompt());}
     public static String dailyReview(Date dt, String contextJson) {
     requireAccess();
@@ -106,6 +85,6 @@ if(String.isBlank(value)){
         return lines;
     }
     private static CoachException invalidReply(){
-        return new CoachException('M07_FORMAT: expected three short, plain coaching lines. No email was sent.');
+        return new CoachException('M07_FORMAT: expected three short, plain coaching lines. No review was saved.');
     }
 }

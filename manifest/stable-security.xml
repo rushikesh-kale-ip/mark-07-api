@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types><members>M07Api</members><members>M07Coach</members><members>M07CoachTest</members><members>M07ControlPanelTest</members><members>M07Delivery</members><members>M07NotificationTest</members><members>M07NotificationsApi</members><members>M07ReminderJob</members><members>M07Storage</members><members>M07Studio</members><members>M07StudioTest</members><name>ApexClass</name></types>
+    <types><members>mark07Storage</members><name>LightningComponentBundle</name></types>
+    <types><members>MARK_07_Integration_Access</members><name>PermissionSet</name></types>
+    <version>68.0</version>
+</Package>

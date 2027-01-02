@@ -24,44 +24,25 @@ private class M07NotificationTest {
         context('DELETE','plans/'+row.External_Key__c,null);M07PlansApi.handleDelete();System.assertEquals(200,RestContext.response.statusCode);
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c]);
     }
-    private class NotifyMock implements HttpCalloutMock {
-        Boolean failPush;
-        NotifyMock(Boolean fail){failPush=fail;}
-        public HttpResponse respond(HttpRequest r){
-            HttpResponse response=new HttpResponse();
-            Boolean telegram=r.getEndpoint().contains('M07_Telegram');
-            response.setStatusCode(!telegram && failPush?503:200);
-            response.setBody(telegram?'{"ok":true}':'{"name":"test"}');return response;
-        }
-    }
-    @IsTest static void partialDeliveryRetainsPlan(){
-
-        Test.setMock(HttpCalloutMock.class,new NotifyMock(true));
+    @IsTest static void legacyRemindersBecomeInboxOnly(){
+        Datetime morning=Datetime.newInstanceGmt(Date.today(),Time.newInstance(3,30,0,0));
         Test.startTest();
-        M07ReminderJob.runAt(Datetime.newInstance(Date.today(),Time.newInstance(9,0,0,0)));
-        Test.stopTest();
-        Mark07_Action__c row=[SELECT Settings_JSON__c FROM Mark07_Action__c WHERE Type__c='Plan' LIMIT 1];
-        Map<String,Object> state=(Map<String,Object>)JSON.deserializeUntyped(row.Settings_JSON__c);
-        System.assertEquals(true,state.get('telegram'));System.assertEquals(false,state.get('push'));
-        System.assertEquals(true,state.get('notified'));
-        System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Notification']);
-    }
-    @IsTest static void completeDeliveryDeletesPlan(){
-        Test.setMock(HttpCalloutMock.class,new NotifyMock(false));
-        Test.startTest();
-        M07ReminderJob.runAt(Datetime.newInstance(Date.today(),Time.newInstance(9,0,0,0)));
+        M07ReminderJob.runAt(morning);
+        M07ReminderJob.runAt(morning);
+        System.assertEquals(0,Limits.getCallouts());
         Test.stopTest();
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Plan']);
-        System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Notification']);
-        System.assertEquals(String.valueOf(Date.today())+'-06',[SELECT Push_Last_Slot__c FROM Mark07_Profile__c LIMIT 1].Push_Last_Slot__c);
+        System.assertEquals(2,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Notification']);
     }
-    @IsTest static void slotParserAndSettings(){
+    @IsTest static void retiredDeviceEndpoints(){
         System.assertEquals(new List<String>{'06','21','00'},M07ReminderJob.slots('&&06&&A&&09&&&&21&&B&&00&&&&00&&C&&03&&'));
-        context('PUT','notifications/',new Map<String,Object>{'token'=>'device:123'});M07NotificationsApi.save();
-        System.assertEquals(200,RestContext.response.statusCode);
-        context('GET','notifications/',null);M07NotificationsApi.status();System.assert(!RestContext.response.responseBody.toString().contains('device:123'));
-        context('DELETE','notifications/',null);M07NotificationsApi.disable();
-        System.assertEquals(null,[SELECT Push_Token__c FROM Mark07_Profile__c LIMIT 1].Push_Token__c);
+        context('PUT','notifications/',new Map<String,Object>{'token'=>'device:123'});
+        M07NotificationsApi.save();System.assertEquals(410,RestContext.response.statusCode);
+        context('GET','notifications/',null);M07NotificationsApi.status();System.assertEquals(410,RestContext.response.statusCode);
+        context('DELETE','notifications/',null);M07NotificationsApi.disable();System.assertEquals(410,RestContext.response.statusCode);
+        context('POST','notifications/telegram',null);M07NotificationsApi.testPush();System.assertEquals(410,RestContext.response.statusCode);
+        System.assertEquals(0,Limits.getCallouts());
+        System.assertEquals('test-token',[SELECT Push_Token__c FROM Mark07_Profile__c LIMIT 1].Push_Token__c);
     }
     @IsTest static void unreadInboxAndRead(){
         Id pid=M07Api.profile(false).Id;
@@ -117,45 +98,24 @@ private class M07NotificationTest {
         System.assertEquals('test-token',[SELECT Push_Token__c FROM Mark07_Profile__c LIMIT 1].Push_Token__c);
     }
     @IsTest static void onlyEligiblePlans(){
-        Test.setMock(HttpCalloutMock.class,new NotifyMock(false));
         Test.startTest();
-        M07ReminderJob.runAt(Datetime.newInstance(Date.today().addDays(-1),Time.newInstance(9,0,0,0)));
+        M07ReminderJob.runAt(Datetime.newInstanceGmt(Date.today().addDays(-1),Time.newInstance(3,30,0,0)));
         Test.stopTest();
-        System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Notification']);
+        System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Notification']);
         System.assertEquals(1,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Plan']);
     }
     @IsTest static void readNoticeDoesNotReappearOnRetry(){
         Mark07_Action__c plan=[SELECT Id FROM Mark07_Action__c WHERE Type__c='Plan' LIMIT 1];
         plan.Settings_JSON__c='{"telegram":true,"push":false,"notified":true}';
         update plan;
-        Test.setMock(HttpCalloutMock.class,new NotifyMock(false));
         Test.startTest();
-        M07ReminderJob.runAt(Datetime.newInstance(Date.today(),Time.newInstance(12,0,0,0)));
+        M07ReminderJob.runAt(Datetime.newInstanceGmt(Date.today(),Time.newInstance(6,30,0,0)));
         Test.stopTest();
-        System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c]);
+        System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Plan']);
+        System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Notification' AND Name='Appointment']);
     }
-    @IsTest
-static void testPushDiagnostic() {
-    context('POST', 'notifications/', null);
-
-    Test.startTest();
-    Test.setMock(HttpCalloutMock.class, new NotifyMock(true));
-    M07NotificationsApi.testPush();
-    Test.stopTest();
-
-    String response = RestContext.response.responseBody.toString();
-
-    System.assertEquals(
-        400, RestContext.response.statusCode, response
-    );
-
-    System.assert(
-        response.contains('FIREBASE_HTTP_503'), response
-    );
-}
     @IsTest static void logoutEndpoint(){
         context('POST','logout/',null);
-        Test.setMock(HttpCalloutMock.class,new NotifyMock(false));
         M07LogoutApi.revoke();System.assertEquals(200,RestContext.response.statusCode);
     }
 }

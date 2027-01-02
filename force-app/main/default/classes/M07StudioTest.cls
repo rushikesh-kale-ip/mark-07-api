@@ -29,6 +29,20 @@ private class M07StudioTest {
         System.assertEquals(0,[SELECT COUNT() FROM Mark07_Action__c WHERE Type__c='Plan']);
         System.assertNotEquals(null,M07Studio.handle(p,'GET',null));
     }
+    @IsTest static void convertsLegacyChannelsWithoutChangingRewards(){
+        M07Studio.Settings old=prefs();
+        old.channels.put('plan','both');old.channels.put('log','push');old.channels.put('rank','off');
+        RestContext.request=new RestRequest();
+        RestContext.request.requestBody=Blob.valueOf(JSON.serialize(old));
+        Id pid=M07Api.profile(true).Id;
+        M07Studio.handle(M07Api.profile(true),'PUT',null);
+        M07Studio.Settings saved=M07Studio.getSettings(pid);
+        System.assertEquals('inbox',saved.channels.get('plan'));
+        System.assertEquals('inbox',saved.channels.get('log'));
+        System.assertEquals('off',saved.channels.get('rank'));
+        System.assertEquals(100,saved.levelStep);
+        System.assertEquals(5,saved.goals[0].bonus);
+    }
     @IsTest static void rejectsUnsafeSettings(){
         M07Studio.Settings s=prefs();s.dailyCap=99;
         try{M07Studio.validate(s,M07Engine.defaults());System.assert(false);}catch(M07Api.ApiException expected){}

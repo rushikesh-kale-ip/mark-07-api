@@ -11,25 +11,11 @@ Salesforce DX metadata for the MARK 07 React PWA. Apex owns validation, scoring,
 - `scripts/apex/schedule-mark07-archive.apex`: optional archive schedule; retain. Check existing scheduled jobs before running it.
 - `docs/`: scoring and API reference.
 
-## Validate this update on an existing org
-
-The previous retirement manifests were removed from source. The historical deletion list
-included M07NotificationsApi, which is now in active use. Do not reuse it.
-This update includes only the classes named in production-cleanup.xml.
-It does not deploy custom label values, storage metadata, or permission sets.
-
-Run from the repository root. Change the alias if needed.
-
-```powershell
-sf project deploy start --manifest manifest/production-cleanup.xml --target-org Mark07 --dry-run --test-level RunLocalTests --wait 30
-```
-
-After successful validation, deploy the same manifest without --dry-run.
-If the CLI reports pending jobs or incomplete validation, resolve that before deploying.
-Check the connected app user has the existing MARK_07_Integration_Access
-permissions to read and delete Action records and read inbox fields.
-Verify the notification count, single and bulk mark-as-read, and reward history
-using a test profile before rolling out to other users.
+## Stable security release
+Use `manifest/stable-security.xml` for the narrow update of existing metadata, not a full-org deployment. Validate with `sf project deploy start --manifest manifest/stable-security.xml --target-org Mark07 --dry-run --test-level RunLocalTests --wait 30`. Deploy only if successful; verify the inbox, archive, profile, daily scoring, and Agentforce.
+After verification and checking org-only dependencies, optionally remove obsolete Apex and labels with `manifest/destructiveChangesPost-stable.xml`. Do not remove the owner label M07_Notification_Owner; it secures the Control Panel. Existing reminder schedules still create in-app inbox records. No custom fields or objects are deleted.
+Run `node scripts/audit-secrets.mjs --history` to report possible credential locations without exposing their values.
+See the release configuration checklist for revocation and rollback.
 
 ## Storage operations
 

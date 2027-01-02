@@ -107,17 +107,13 @@ public with sharing class M07Storage implements Schedulable {
             info.put('jobs',jobs);
         }catch(Exception e){info.put('jobsError',true);}
         try{
-            Mark07_Profile__c row=[SELECT Push_Token__c,Delivery_Log__c FROM Mark07_Profile__c WHERE Id=:pid];
-            info.put('deviceRegistered',String.isNotBlank(row.Push_Token__c));
-            info.put('firebaseConfigured',Pattern.matches('[a-z][a-z0-9-]{4,29}',Label.M07_Firebase_Project));
-            info.put('telegramConfigured',Label.M07_Notification_Owner==String.valueOf(actor)
-                && Pattern.matches('-?[0-9]+',Label.M07_Telegram_Chat));
+            Mark07_Profile__c row=[SELECT Delivery_Log__c FROM Mark07_Profile__c WHERE Id=:pid];
             info.put('coachPermission',FeatureManagement.checkPermission('M07_Use_Coach'));
             info.put('inboxCount',[SELECT COUNT() FROM Mark07_Action__c WHERE Profile__c=:pid AND Type__c='Notification']);
             try{
                 M07Studio.Settings prefs=M07Studio.getSettings(pid);
-                info.put('remindersEnabled',prefs.enabled);
-                info.put('reminderCap',prefs.dailyCap);
+                info.put('remindersEnabled',prefs.enabled==null?true:prefs.enabled);
+                info.put('reminderCap',prefs.dailyCap==null?8:prefs.dailyCap);
             }catch(Exception e){info.put('settingsError',true);}
             // Only expose receipt dates and provider outcomes, not private message content.
             if(String.isNotBlank(row.Delivery_Log__c)){
@@ -126,10 +122,8 @@ public with sharing class M07Storage implements Schedulable {
                     for(M07Delivery.Receipt receipt:receipts){
                         if(receipt==null||String.isBlank(receipt.day))continue;
                         Date observed=Date.valueOf(receipt.day);
-                        if(receipt.push=='ACCEPTED' && (info.get('lastPushAccepted')==null||observed>(Date)info.get('lastPushAccepted')))
-                            info.put('lastPushAccepted',observed);
-                        if(receipt.telegram=='ACCEPTED' && (info.get('lastTelegramAccepted')==null||observed>(Date)info.get('lastTelegramAccepted')))
-                            info.put('lastTelegramAccepted',observed);
+                        if(info.get('lastInboxReminder')==null||observed>(Date)info.get('lastInboxReminder'))
+                            info.put('lastInboxReminder',observed);
                     }
                 }catch(Exception e){info.put('receiptsError',true);}
             }
@@ -154,15 +148,7 @@ public with sharing class M07Storage implements Schedulable {
         String outcome;
         Boolean accepted=false;
         try{
-            if(service=='telegram'){
-                accepted=M07Notify.telegram('MARK 07 · Control panel connection test');
-                outcome=accepted?'ACCEPTED':'TELEGRAM_NOT_CONFIRMED';
-            }else if(service=='push'){
-                Mark07_Profile__c device=[SELECT Push_Token__c FROM Mark07_Profile__c WHERE Id=:pid];
-                outcome=M07Notify.pushStatus(device.Push_Token__c,'MARK 07','Control panel connection test.',
-                    '/notification-settings','m07-control-'+System.now().getTime());
-                accepted=outcome=='ACCEPTED';
-            }else if(service=='coach'){
+            if(service=='coach'){
                 if(!FeatureManagement.checkPermission('M07_Use_Coach') && !Test.isRunningTest()){
                     outcome='COACH_PERMISSION_REQUIRED';
                 }else{
